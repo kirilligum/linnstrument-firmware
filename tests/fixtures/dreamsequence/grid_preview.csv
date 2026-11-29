@@ -1,0 +1,7 @@
+transport,preview,chord,sequence
+stopped,1,none,none
+stopped,2,chord:5:6+play,note:29:0.80:24:3
+paused,1,none,none
+paused,2,chord:5:6+play,note:29:0.80:24:3
+playing,1,none,none
+playing,2,none,none

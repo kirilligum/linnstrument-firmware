@@ -83,7 +83,9 @@ stops with an error when no test name contains NAME.
 
 `TEST(name)` registers itself. `CHECK(condition)`, `CHECK_EQ(actual, expected)`
 and `CHECK_NEAR(actual, expected, tolerance)` report with file and line and keep
-going. Names must be unique across all test files, and a new file only needs to
+going. Floating-point equality is exact; use `CHECK_NEAR` when a tolerance is
+needed. Arguments are evaluated once, and fractional tolerances are retained.
+Names must be unique across all test files, and a new file only needs to
 match `tests/test_*.cpp`.
 
 Things the fixture decides for you

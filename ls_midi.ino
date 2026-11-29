@@ -26,6 +26,7 @@ These are the MIDI functions for the LinnStrument
 byte midiMessage[4];
 byte midiMessageBytes = 0; // the number of bytes that are expected in the message that is being constituted
 byte midiMessageIndex = 0; // the message array index of the message that is being constituted
+byte midiRunningStatus = 0; // last channel status, retained across complete messages and realtime bytes
 
 byte midiCellColCC = 0;
 byte midiCellRowCC = 0;
@@ -68,6 +69,8 @@ boolean isMidiUsingDIN() {
 }
 
 void applyMidiIo() {
+  if (dsStockProductTransitioning()) return;
+  if (dsFileRunnerLocksRoute() || dsIntegrationRunnerBlocksExternal()) return;
   // do not reconfigure the serial speeds when device update mode is active
   // the MIDI IO settings will be applied when OS update mode is turned off
   if (Device.serialMode) {
@@ -105,6 +108,37 @@ void handleMidiInput(unsigned long nowMicros) {
 
   // get the next byte from the serial bus
   byte d = Serial.read();
+  uint32_t dsMidiReadMicros = dsSurfaceMidiInputSelected() ? micros() : nowMicros;
+
+  // In opt-in Dreamsequence capture, preserve any partially assembled MIDI
+  // message while queuing realtime transport bytes in their arrival order.
+  if (dsSurfaceMidiInputSelected() && (d == MIDITimingClock || d == MIDIStart ||
+      d == MIDIContinue || d == MIDIStop)) {
+    byte kind = d == MIDITimingClock ? DS_MIDI_INPUT_CLOCK : d == MIDIStart ? DS_MIDI_INPUT_START :
+      d == MIDIContinue ? DS_MIDI_INPUT_CONTINUE : DS_MIDI_INPUT_STOP;
+    if (Device.midiThrough) queueMidiMessage((MIDIStatus)d, 0, 0, 0);
+    dsSurfaceCaptureMidiTransport(kind, 0, dsMidiReadMicros);
+    return;
+  }
+
+  // Realtime messages may occur between any two bytes, including inside SysEx.
+  // Process them immediately, then restore the message being assembled.
+  const boolean realtime = d >= 0xf8;
+  byte savedMessage[4];
+  byte savedBytes = midiMessageBytes;
+  byte savedIndex = midiMessageIndex;
+  if (realtime) memcpy(savedMessage, midiMessage, sizeof(savedMessage));
+  else if (d & 0x80) {
+    midiRunningStatus = d < 0xf0 ? d : 0;
+    if (d != MIDIEndOfExclusive && d != MIDISystemExclusive) midiSysExLength = -1;
+  }
+  else if (midiSysExLength == -1 && !midiMessageBytes && midiRunningStatus) {
+    byte status = midiRunningStatus & 0xf0;
+    midiMessage[0] = status;
+    midiMessage[3] = midiRunningStatus & 0x0f;
+    midiMessageBytes = (status == MIDIProgramChange || status == MIDIChannelPressure) ? 2 : 3;
+    midiMessageIndex = 1;
+  }
 
   // check if we're dealing with a status byte
   if ((d & B10000000) == B10000000) {
@@ -154,7 +188,7 @@ void handleMidiInput(unsigned long nowMicros) {
       case MIDISongPositionPointer:
         midiMessageBytes = 3;
         midiMessageIndex = 1;
-        lastMidiClockTime = 0;
+        if (!dsSurfaceMidiInputSelected()) lastMidiClockTime = 0;
         break;
       case MIDITimingClock:
       {
@@ -288,17 +322,23 @@ void handleMidiInput(unsigned long nowMicros) {
     int split = determineSplitForChannel(midiChannel);
     int ccSplit = determineControlChangeSplitForChannel(midiChannel);
 
-    if (midiStatus == MIDISongPositionPointer) {
-      receivedSongPositionPointer = true;
-    }
-    else {
-      receivedSongPositionPointer = false;
+    if (!dsSurfaceMidiInputSelected()) {
+      if (midiStatus == MIDISongPositionPointer) {
+        receivedSongPositionPointer = true;
+      }
+      else if (!realtime) {
+        receivedSongPositionPointer = false;
+      }
     }
 
     switch (midiStatus) {
       case MIDISongPositionPointer:
       {
         unsigned pos = midiData2 << 7 | midiData1;
+        if (dsSurfaceMidiInputSelected()) {
+          dsSurfaceCaptureMidiTransport(DS_MIDI_INPUT_SPP, pos, dsMidiReadMicros);
+          break;
+        }
         midiClockMessageCount = (pos * 6) % 24 + 1;
 
         setSequencerSongPositionPointer(pos);
@@ -307,6 +347,30 @@ void handleMidiInput(unsigned long nowMicros) {
 
       case MIDINoteOn:
       {
+        if (dsSurfaceActive()) {
+          if (dsSurfaceMode->stockRecords) {
+            if (midiData2) dsSurfaceCaptureMidiTransport(DS_MIDI_INPUT_NOTE, (midiData1 << 7) | midiData2, dsMidiReadMicros);
+            break;
+          }
+          if (dsSurfaceMode->panel->songExit || dsSurfaceMode->engine->transportSeeking ||
+              dsStockFileSongLocked(*dsSurfaceMode)) break;
+          if (midiData2 && !Device.serialMode && !userFirmwareActive && !controlModeActive &&
+              dsSurfacePlayback != DS_SURFACE_FAULT && dsSurfacePlayback != DS_SURFACE_STOPPING &&
+              !(
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+                dsTouchCaptureBound() ? dsTouchCaptureMidiNote(midiData1, midiData2, micros()) :
+                  dsEngineMidiInput(*dsSurfaceMode->engine, midiData1, midiData2)
+#else
+                dsEngineMidiInput(*dsSurfaceMode->engine, midiData1, midiData2)
+#endif
+              )) {
+            dsSurfaceMode->engine->runtime.fault = true;
+            dsRuntimeBeginPanic(dsSurfaceMode->engine->runtime);
+            dsSurfacePlayback = DS_SURFACE_FAULT;
+            dsSurfaceDirty = true;
+          }
+          break;
+        }
         // velocity 0 means the same as note off, so don't handle it further in this case
         if (midiData2 > 0) {
           if (split != -1 && (split == Global.currentPerSplit || Global.splitActive) && !isVisibleSequencerForSplit(split)) {
@@ -323,6 +387,7 @@ void handleMidiInput(unsigned long nowMicros) {
 
       case MIDINoteOff:
       {
+        if (dsSurfaceActive()) break;
         if (split != -1 && (split == Global.currentPerSplit || Global.splitActive) && !isVisibleSequencerForSplit(split)) {
           // attempts to reset the exact cell that belongs to a midi note and channel
           if (!resetExactNoteCell(split, midiData1, midiChannel)) {
@@ -543,6 +608,11 @@ void handleMidiInput(unsigned long nowMicros) {
     memset(midiMessage, 0, 4);
     midiMessageBytes = 0;
     midiMessageIndex = 0;
+  }
+  if (realtime) {
+    memcpy(midiMessage, savedMessage, sizeof(savedMessage));
+    midiMessageBytes = savedBytes;
+    midiMessageIndex = savedIndex;
   }
 }
 
@@ -1858,19 +1928,32 @@ short getNoteNumColumn(byte split, byte notenum, byte row) {
   return col;
 }
 
-// Arrays to keep track of the last sent MIDI values to allow the MIDI output
-// routines to not unnecessarily send out duplicate data
-byte lastValueMidiCC[16][128];
+// Pitch bend and channel pressure are small and remain available to settings.
 int  lastValueMidiPB[16];
 byte lastValueMidiAT[16];
-byte lastValueMidiPP[16][128];
-
-// Arrays to keep track of the last moment of MIDI values to allow for MIDI output
-// decimation
-unsigned long lastMomentMidiCC[16][128];
 unsigned long lastMomentMidiPB[16];
 unsigned long lastMomentMidiAT[16];
-unsigned long lastMomentMidiPP[16][128];
+
+// The ordinary member stays live during cleanup and becomes usable again
+// once restoration is complete. Settings may send MIDI throughout the handoff.
+static MidiExpressionHistory* midiExpressionHistory() {
+  if (dsWorkspaceOwner != DS_WORKSPACE_ORDINARY && dsWorkspaceOwner != DS_WORKSPACE_RESERVED) return NULL;
+  return &dsWorkspaceArena.ordinary.expression;
+}
+
+static void rememberMidiExpression(MidiExpressionTable& table, byte channel, byte index, byte value, unsigned long now) {
+  table.value[channel][index] = value;
+  table.moment[channel][index] = now;
+}
+
+static void resetMidiExpressionEntry(MidiExpressionHistory& history, byte channel, byte index) {
+  rememberMidiExpression(history.control, channel, index, 0xff, 0);
+  rememberMidiExpression(history.polyPressure, channel, index, 0xff, 0);
+}
+
+static bool midiExpressionTooSoon(const MidiExpressionTable& table, byte channel, byte index, unsigned long now) {
+  return calcTimeDelta(now, table.moment[channel][index]) <= midiDecimateRate;
+}
 
 inline byte getBendRange(byte split) {
   byte bendRange = 0;
@@ -1925,7 +2008,7 @@ int scalePitch(byte split, int pitchValue) {
 
 // Reset all the MIDI expression values
 void preResetMidiExpression(byte split) {
-  initializeLastMidiTracking();
+  initializeLastMidiExpressionTracking();
 
   switch (Split[split].midiMode)
   {
@@ -2155,11 +2238,12 @@ void preSendLoudness(byte split, byte pressureValueLo, short pressureValueHi, by
 }
 
 void resetLastMidiPolyPressure(byte note, byte channel) {
+  MidiExpressionHistory* history = midiExpressionHistory();
+  if (!history) return;
   note = constrain(note, 0, 127);
   channel = constrain(channel-1, 0, 15);
 
-  lastValueMidiPP[channel][note] = 0xFF;
-  lastMomentMidiPP[channel][note] = 0;
+  rememberMidiExpression(history->polyPressure, channel, note, 0xff, 0);
 }
 
 void resetLastMidiAfterTouch(byte channel) {
@@ -2237,11 +2321,12 @@ void preResetLastMidiCC(byte split, byte controlnum) {
 }
 
 void resetLastMidiCC(byte controlnum, byte channel) {
+  MidiExpressionHistory* history = midiExpressionHistory();
+  if (!history) return;
   controlnum = constrain(controlnum, 0, 127);
   channel = constrain(channel-1, 0, 15);
 
-  lastValueMidiCC[channel][controlnum] = 0xFF;
-  lastMomentMidiCC[channel][controlnum] = 0;
+  rememberMidiExpression(history->control, channel, controlnum, 0xff, 0);
 }
 
 void resetLastMidiPitchBend(byte channel) {
@@ -2294,7 +2379,7 @@ void preResetLastMidiPitchBend(byte split) {
   }
 }
 
-void initializeLastMidiTracking() {
+void initializeLastMidiExpressionTracking() {
   // Initialize the arrays that track the latest MIDI values by setting all entries
   // to invalid MIDI values. This ensures that the first messages will always be sent.
   for (byte ch = 0; ch < 16; ++ch) {
@@ -2302,16 +2387,16 @@ void initializeLastMidiTracking() {
     lastValueMidiAT[ch] = 0xFF;
     lastMomentMidiPB[ch] = 0;
     lastMomentMidiAT[ch] = 0;
-    for (byte msg = 0; msg < 128; ++msg) {
-      lastValueMidiCC[ch][msg] = 0xFF;
-      lastValueMidiPP[ch][msg] = 0xFF;
-      lastMomentMidiCC[ch][msg] = 0;
-      lastMomentMidiPP[ch][msg] = 0;
-    }
+    if (MidiExpressionHistory* history = midiExpressionHistory())
+      for (byte msg = 0; msg < 128; ++msg) resetMidiExpressionEntry(*history, ch, msg);
 
     performContinuousTasks();
   }
 
+}
+
+void initializeLastMidiTracking() {
+  initializeLastMidiExpressionTracking();
   // Initialize the arrays that track which MIDI notes are on
   for (byte s = 0; s < 2; ++s) {
     for (byte c = 0; c < 16; ++c) {
@@ -2326,6 +2411,14 @@ void initializeLastMidiTracking() {
 
 unsigned int midiMessagesDropped = 0;
 
+boolean midiQueueHasRoom(unsigned int bytes) {
+  return midiOutQueue.hasRoom(bytes);
+}
+
+boolean midiQueueIsEmpty() {
+  return midiOutQueue.empty();
+}
+
 void queueMidiMessage(MIDIStatus type, byte param1, byte param2, byte channel) {
   // a message that does not fit is dropped whole, the queue would otherwise lap itself
   if (!midiOutQueue.hasRoom(4)) {
@@ -2337,6 +2430,7 @@ void queueMidiMessage(MIDIStatus type, byte param1, byte param2, byte channel) {
   midiOutQueue.push((byte)type);
   midiOutQueue.push(param1 & 0x7F);
   midiOutQueue.push(param2 & 0x7F);
+  dsDiagnosticsQueue(midiOutQueue.used());
 }
 
 void handlePendingMidi(unsigned long now) {
@@ -2398,10 +2492,10 @@ void handlePendingMidi(unsigned long now) {
         midiOutQueue.pop();
         inMsgIndex++;
 
-        // in case of MIDI clock messages, the MIDI message length is two shorter,
+        // Realtime messages are all one byte, including active sensing and reset.
         // so automatically remove the third and fourth byte from the queue since it's unused
         if (inMsgIndex == 2 &&
-            (lastType == MIDIStart || lastType == MIDIContinue || lastType == MIDIStop || lastType == MIDITimingClock)) {
+            (lastType >= 0xf8 || lastType == MIDIUndefined1 || lastType == MIDIUndefined2)) {
           midiOutQueue.pop();
           midiOutQueue.pop();
           inMsgIndex += 2;
@@ -2607,13 +2701,15 @@ void midiSendControlChange(byte controlnum, byte controlval, byte channel, boole
   channel = constrain(channel-1, 0, 15);
 
   unsigned long now = micros();
-  // always send channel mode messages and sustain, as well as messages that are flagged as always
-  if (!always && controlnum < 120 && controlnum != 64) {
-    if (lastValueMidiCC[channel][controlnum] == controlval) return;
-    if (controlval != 0 && calcTimeDelta(now, lastMomentMidiCC[channel][controlnum]) <= midiDecimateRate) return;
+  if (MidiExpressionHistory* history = midiExpressionHistory()) {
+    MidiExpressionTable& table = history->control;
+    // Channel mode messages, sustain and explicit sends bypass decimation.
+    if (!always && controlnum < 120 && controlnum != 64) {
+      if (table.value[channel][controlnum] == controlval) return;
+      if (controlval != 0 && midiExpressionTooSoon(table, channel, controlnum, now)) return;
+    }
+    rememberMidiExpression(table, channel, controlnum, controlval, now);
   }
-  lastValueMidiCC[channel][controlnum] = controlval;
-  lastMomentMidiCC[channel][controlnum] = now;
 
   if (Device.serialMode) {
 #ifdef DEBUG_ENABLED
@@ -2633,6 +2729,12 @@ void midiSendControlChange(byte controlnum, byte controlval, byte channel, boole
   }
 }
 
+static bool midiControlPairSuppressed(const MidiExpressionTable& table, byte channel, byte controlMsb, byte controlLsb,
+                                      unsigned short value, unsigned long now) {
+  return (table.value[channel][controlMsb] == (value >> 7) && table.value[channel][controlLsb] == (value & 0x7f)) ||
+    (value && (midiExpressionTooSoon(table, channel, controlMsb, now) || midiExpressionTooSoon(table, channel, controlLsb, now)));
+}
+
 void midiSendControlChange14BitUserFirmware(byte controlMsb, byte controlLsb, short controlval, byte channel) {
   controlMsb = constrain(controlMsb, 0, 127);
   controlLsb = constrain(controlLsb, 0, 127);
@@ -2645,14 +2747,11 @@ void midiSendControlChange14BitUserFirmware(byte controlMsb, byte controlLsb, sh
   unsigned msb = (controlval & 0x3fff) >> 7;
   unsigned lsb = controlval & 0x7f;
 
-  if (lastValueMidiCC[channel][controlMsb] == msb && lastValueMidiCC[channel][controlLsb] == lsb) return;
-  if (controlval != 0 &&
-      (calcTimeDelta(now, lastMomentMidiCC[channel][controlMsb]) <= midiDecimateRate ||
-       calcTimeDelta(now, lastMomentMidiCC[channel][controlLsb]) <= midiDecimateRate)) return;
-  lastValueMidiCC[channel][controlMsb] = msb;
-  lastMomentMidiCC[channel][controlMsb] = now;
-  lastValueMidiCC[channel][controlLsb] = lsb;
-  lastMomentMidiCC[channel][controlLsb] = now;
+  if (MidiExpressionHistory* history = midiExpressionHistory()) {
+    if (midiControlPairSuppressed(history->control, channel, controlMsb, controlLsb, controlval, now)) return;
+    rememberMidiExpression(history->control, channel, controlMsb, msb, now);
+    rememberMidiExpression(history->control, channel, controlLsb, lsb, now);
+  }
 
   if (Device.serialMode) {
 #ifdef DEBUG_ENABLED
@@ -2687,10 +2786,8 @@ void midiSendControlChange14BitMIDISpec(byte controlMsb, byte controlLsb, short 
   unsigned msb = (controlval & 0x3fff) >> 7;
   unsigned lsb = controlval & 0x7f;
 
-  if (lastValueMidiCC[channel][controlMsb] == msb && lastValueMidiCC[channel][controlLsb] == lsb) return;
-  if (controlval != 0 &&
-      (calcTimeDelta(now, lastMomentMidiCC[channel][controlMsb]) <= midiDecimateRate ||
-       calcTimeDelta(now, lastMomentMidiCC[channel][controlLsb]) <= midiDecimateRate)) return;
+  MidiExpressionHistory* history = midiExpressionHistory();
+  if (history && midiControlPairSuppressed(history->control, channel, controlMsb, controlLsb, controlval, now)) return;
   if (Device.serialMode) {
 #ifdef DEBUG_ENABLED
     if (SWITCH_DEBUGMIDI) {
@@ -2707,15 +2804,21 @@ void midiSendControlChange14BitMIDISpec(byte controlMsb, byte controlLsb, short 
 #endif
   }
   else {
-    if (lastValueMidiCC[channel][controlMsb] != msb) {
-      lastValueMidiCC[channel][controlMsb] = msb;
-      lastMomentMidiCC[channel][controlMsb] = now;
+    if (!history || history->control.value[channel][controlMsb] != msb) {
+      if (history) rememberMidiExpression(history->control, channel, controlMsb, msb, now);
       queueMidiMessage(MIDIControlChange, controlMsb, msb, channel);
     }
-    lastValueMidiCC[channel][controlLsb] = lsb;
-    lastMomentMidiCC[channel][controlLsb] = now;
+    if (history) rememberMidiExpression(history->control, channel, controlLsb, lsb, now);
     queueMidiMessage(MIDIControlChange, controlLsb, lsb, channel);
   }
+}
+
+boolean midiTrackedNoteCanQueue() {
+  if (!Device.serialMode && !midiQueueHasRoom(4)) {
+    ++midiMessagesDropped;
+    return false;
+  }
+  return true;
 }
 
 void midiSendNoteOn(byte split, byte notenum, byte velocity, byte channel) {
@@ -2724,6 +2827,11 @@ void midiSendNoteOn(byte split, byte notenum, byte velocity, byte channel) {
   velocity = constrain(velocity, 0, 127);
   channel = constrain(channel-1, 0, 15);
 
+  if (lastValueMidiNotesOn[split][notenum][channel] == 255) {
+    ++midiMessagesDropped;
+    return;
+  }
+  if (!midiTrackedNoteCanQueue()) return;
   lastValueMidiNotesOn[split][notenum][channel]++;
 
   if (Device.serialMode) {
@@ -2757,7 +2865,8 @@ void midiSendNoteOff(byte split, byte notenum, byte channel) {
   channel = constrain(channel-1, 0, 15);
 
   if (lastValueMidiNotesOn[split][notenum][channel] > 0) {
-      lastValueMidiNotesOn[split][notenum][channel]--;
+    if (!midiTrackedNoteCanQueue()) return;
+    lastValueMidiNotesOn[split][notenum][channel]--;
     midiSendNoteOffRaw(notenum, 0x40, channel);
   }
 }
@@ -2768,7 +2877,8 @@ void midiSendNoteOffWithVelocity(byte split, byte notenum, byte velocity, byte c
   channel = constrain(channel-1, 0, 15);
 
   if (lastValueMidiNotesOn[split][notenum][channel] > 0) {
-      lastValueMidiNotesOn[split][notenum][channel]--;
+    if (!midiTrackedNoteCanQueue()) return;
+    lastValueMidiNotesOn[split][notenum][channel]--;
     midiSendNoteOffRaw(notenum, velocity, channel);
   }
 }
@@ -2791,6 +2901,7 @@ void midiSendNoteOffRaw(byte notenum, byte velocity, byte channel) {
 }
 
 void midiSendNoteOffForAllTouches(byte split) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   split = constrain(split, 0, 1);
 
   signed char note = noteTouchMapping[split].firstNote;
@@ -2896,10 +3007,12 @@ void midiSendPolyPressure(byte notenum, byte value, byte channel) {
   channel = constrain(channel-1, 0, 15);
 
   unsigned long now = micros();
-  if (lastValueMidiPP[channel][notenum] == value) return;
-  if (value != 0 && calcTimeDelta(now, lastMomentMidiPP[channel][notenum]) <= midiDecimateRate) return;
-  lastValueMidiPP[channel][notenum] = value;
-  lastMomentMidiPP[channel][notenum] = now;
+  if (MidiExpressionHistory* history = midiExpressionHistory()) {
+    MidiExpressionTable& table = history->polyPressure;
+    if (table.value[channel][notenum] == value) return;
+    if (value != 0 && midiExpressionTooSoon(table, channel, notenum, now)) return;
+    rememberMidiExpression(table, channel, notenum, value, now);
+  }
 
   if (Device.serialMode) {
     if (SWITCH_DEBUGMIDI && debugLevel >= 0) {

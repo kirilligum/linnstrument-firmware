@@ -1,6 +1,7 @@
 #include "DueFlashStorage.h"
 
-DueFlashStorage::DueFlashStorage() {
+DueFlashStorage::DueFlashStorage(uint32_t writableBytes) {
+  writeLimit = writableBytes <= IFLASH1_SIZE ? writableBytes : IFLASH1_SIZE;
   uint32_t retCode;
 
   /* Initialize flash: 6 wait states for flash writing. */
@@ -18,71 +19,35 @@ byte* DueFlashStorage::readAddress(uint32_t address) {
 }
 
 boolean DueFlashStorage::write(uint32_t address, byte value) {
-  uint32_t retCode;
-  uint32_t byteLength = 1;  
+  if (!dueFlashWritableRange(writeLimit, address, 1)) return false;
+  return program(address, &value, 1);
+}
 
-  retCode = flash_unlock((uint32_t)FLASH_START+address, (uint32_t)FLASH_START+address + byteLength - 1, 0, 0);
-  if (retCode != FLASH_RC_OK) {
+boolean DueFlashStorage::write(uint32_t address, byte* data, uint32_t length) {
+  if (!data || (address & 3u) || !dueFlashWritableRange(writeLimit, address, length)) return false;
+  return program(address, data, length);
+}
+
+boolean DueFlashStorage::writeReservedPage(uint32_t address, const byte* data) {
+  static_assert(DUE_FLASH_PAGE_BYTES == IFLASH1_PAGE_SIZE, "directory page width");
+  if (!data || !dueFlashReservedPage(writeLimit, IFLASH1_SIZE, address)) return false;
+  return program(address, data, DUE_FLASH_PAGE_BYTES);
+}
+
+boolean DueFlashStorage::program(uint32_t address, const byte* data, uint32_t length) {
+  const uint32_t start = IFLASH1_ADDR + address;
+  const uint32_t last = start + length - 1;
+  if (flash_unlock(start, last, 0, 0) != FLASH_RC_OK) {
     _FLASH_DEBUG("Failed to unlock flash for write\n");
     return false;
   }
-
-  // write data
-  retCode = flash_write((uint32_t)FLASH_START+address, &value, byteLength, 1);
-
-  if (retCode != FLASH_RC_OK) {
+  if (flash_write(start, data, length, 1) != FLASH_RC_OK) {
     _FLASH_DEBUG("Flash write failed\n");
     return false;
   }
-
-  // Lock page
-  retCode = flash_lock((uint32_t)FLASH_START+address, (uint32_t)FLASH_START+address + byteLength - 1, 0, 0);
-  if (retCode != FLASH_RC_OK) {
+  if (flash_lock(start, last, 0, 0) != FLASH_RC_OK) {
     _FLASH_DEBUG("Failed to lock flash page\n");
     return false;
   }
   return true;
 }
-
-boolean DueFlashStorage::write(uint32_t address, byte *data, uint32_t dataLength) {
-  uint32_t retCode;
-
-  if ((uint32_t)FLASH_START+address < IFLASH1_ADDR) {
-    _FLASH_DEBUG("Flash write address too low\n");
-    return false;
-  }
-
-  if ((uint32_t)FLASH_START+address >= (IFLASH1_ADDR + IFLASH1_SIZE)) {
-    _FLASH_DEBUG("Flash write address too high\n");
-    return false;
-  }
-
-  if (((uint32_t)(FLASH_START+address) & 3) != 0) {
-    _FLASH_DEBUG("Flash start address must be on four byte boundary\n");
-    return false;
-  }
-
-  // Unlock page
-  retCode = flash_unlock((uint32_t)FLASH_START+address, (uint32_t)FLASH_START+address + dataLength - 1, 0, 0);
-  if (retCode != FLASH_RC_OK) {
-    _FLASH_DEBUG("Failed to unlock flash for write\n");
-    return false;
-  }
-
-  // write data
-  retCode = flash_write((uint32_t)FLASH_START+address, data, dataLength, 1);
-
-  if (retCode != FLASH_RC_OK) {
-    _FLASH_DEBUG("Flash write failed\n");
-    return false;
-  }
-
-  // Lock page
-    retCode = flash_lock((uint32_t)FLASH_START+address, (uint32_t)FLASH_START+address + dataLength - 1, 0, 0);
-  if (retCode != FLASH_RC_OK) {
-    _FLASH_DEBUG("Failed to lock flash page\n");
-    return false;
-  }
-  return true;
-}
-

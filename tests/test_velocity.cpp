@@ -63,6 +63,21 @@ TEST(velocity_sensitivity_scales_the_same_strike) {
   CHECK(medium < high);
 }
 
+static int velocityCurveFormula(int sample, double shape, double exponent) {
+  const double x = sample / 1016.0;
+  return lround((x * (shape - x) + pow(x, exponent)) / shape * 1016.0);
+}
+
+// TEST-001: shrinking the lookup preserves every original velocity value.
+TEST(velocity_lookup_matches_original_curves_at_every_sample) {
+  linn::reset();
+  for (int sample = 0; sample <= 1016; ++sample) {
+    CHECK_EQ(Z_CURVE_HIGH[sample], velocityCurveFormula(sample, 2.0, 0.20));
+    CHECK_EQ(Z_CURVE_MEDIUM[sample], velocityCurveFormula(sample, 2.3, 0.23));
+    CHECK_EQ(Z_CURVE_LOW[sample], velocityCurveFormula(sample, 2.8, 0.28));
+  }
+}
+
 TEST(velocity_fixed_setting_overrides_the_strike) {
   linn::reset();
   Global.velocitySensitivity = velocityFixed;

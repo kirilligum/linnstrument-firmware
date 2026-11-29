@@ -17,6 +17,7 @@ Rewritten and modified by Sebastian Nilsson
 #include <Arduino.h>
 #include "flash_efc.h"
 #include "efc.h"
+#include "DueFlashStorageBounds.h"
 
 // 1Kb of data
 #define DATA_LENGTH   ((IFLASH1_PAGE_SIZE/sizeof(byte))*4)
@@ -36,7 +37,7 @@ Rewritten and modified by Sebastian Nilsson
 //  DueFlash is the main class for flash functions
 class DueFlashStorage {
 public:
-  DueFlashStorage();
+	DueFlashStorage(uint32_t writableBytes = IFLASH1_SIZE);
   
   // write() writes the specified amount of data into flash.
   // flashStart is the address in memory where the write should start
@@ -47,6 +48,10 @@ public:
 	byte* readAddress(uint32_t address);
 	boolean write(uint32_t address, byte value);
 	boolean write(uint32_t address, byte *data, uint32_t dataLength);
+	boolean writeReservedPage(uint32_t address, const byte* data);
+private:
+  boolean program(uint32_t address, const byte* data, uint32_t length);
+  uint32_t writeLimit;
 };
 
 #endif

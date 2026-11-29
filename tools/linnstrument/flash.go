@@ -79,8 +79,8 @@ func touchBootloader(name string) error {
 }
 
 func flash(repo, explicitPort, firmware string) error {
-	if _, err := os.Stat(firmware); err != nil {
-		return fmt.Errorf("no firmware at %s, run the build command first", firmware)
+	if err := validateFirmwareFile(firmware); err != nil {
+		return err
 	}
 	if err := sketchFolderName(repo); err != nil {
 		return err
@@ -120,4 +120,15 @@ func flash(repo, explicitPort, firmware string) error {
 		return fmt.Errorf("bossac failed: %w", err)
 	}
 	return nil
+}
+
+func validateFirmwareFile(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("no firmware at %s, run the build command first: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("firmware at %s is not a regular file", path)
+	}
+	return validateFirmwareSize(info.Size())
 }

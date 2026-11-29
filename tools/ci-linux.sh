@@ -51,9 +51,10 @@ cd /work
 echo "== build job"
 arduino-cli core update-index >/dev/null
 arduino-cli core install arduino:sam@1.6.12 > /tmp/core.log 2>&1 || { cat /tmp/core.log; exit 1; }
-arduino-cli compile --fqbn arduino:sam:arduino_due_x --libraries linnstrument-firmware/libraries --output-dir out linnstrument-firmware > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
-grep -i "sketch uses" /tmp/build.log
 cd /work/linnstrument-firmware
+go run ./tools/linnstrument build > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+grep -i "sketch uses" /tmp/build.log
+go run ./tools/linnstrument check-image build/linnstrument-firmware.ino.bin
 echo "== tool job"
 GOOS=linux GOARCH=amd64 go build -o /tmp/linnstrument-linux-amd64 ./tools/linnstrument
 GOOS=linux GOARCH=arm64 go build -o /tmp/linnstrument-linux-arm64 ./tools/linnstrument

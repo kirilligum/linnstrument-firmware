@@ -44,6 +44,9 @@ int pinState(uint8_t pin);
 std::vector<uint8_t> serialOutput();
 std::string serialOutputText();
 void clearSerialOutput();
+// Simulate a UART byte still in its shift register after the software buffer drains.
+void setSerialTransmitterBusy(bool busy);
+bool serialTransmitterIdle();
 
 // Bytes the sketch will see on Serial.read(). Safe to call from another thread.
 void feedSerial(const uint8_t* data, size_t length);

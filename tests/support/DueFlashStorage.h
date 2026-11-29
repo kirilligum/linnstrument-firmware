@@ -18,18 +18,32 @@ limitations under the License.
 #define LINN_TESTS_DUEFLASHSTORAGE_H
 
 #include "Arduino.h"
+#include "../../libraries/DueFlashStorage/src/DueFlashStorageBounds.h"
 
-#define LINN_FAKE_FLASH_SIZE 262144
+// Add one lock region for the wider host settings layout. Keep the hardware
+// size of the region following those settings available to Dreamsequence.
+#define LINN_FAKE_FLASH_SIZE (262144u + 16384u)
 
 class DueFlashStorage {
 public:
-  DueFlashStorage();
+  DueFlashStorage(uint32_t writableBytes = LINN_FAKE_FLASH_SIZE);
   byte read(uint32_t address);
   byte* readAddress(uint32_t address);
   boolean write(uint32_t address, byte value);
   boolean write(uint32_t address, byte* data, uint32_t length);
+  boolean writeReservedPage(uint32_t address, const byte* data);
+  // Fail one write after the requested number of successful writes, optionally
+  // applying a prefix before returning failure.
+  void failWriteAfter(int successfulWrites, uint32_t prefixBytes);
+  void corruptWriteAfter(int successfulWrites);
   void erase();
   byte storage[LINN_FAKE_FLASH_SIZE];
+private:
+  boolean program(uint32_t address, const byte* data, uint32_t length);
+  uint32_t writeLimit;
+  int writesBeforeFailure;
+  uint32_t failurePrefix;
+  bool corruptSuccess;
 };
 // the sketch declares its own dueFlashStorage instance, as with the real library
 

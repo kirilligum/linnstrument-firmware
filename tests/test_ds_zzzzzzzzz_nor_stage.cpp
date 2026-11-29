@@ -1,0 +1,141 @@
+/* LinnStrument Dreamsequence integration tests, GPL-3.0. See licenses/README.md. */
+
+TEST(ds_nor_stage_copies_verified_source_and_retains_lease) {
+  linn::reset();
+  DsNorFake source = {};
+  dsNorFakeBank(source, 0, 1, 20, true);
+  dsNorFakeBank(source, 1, 2, 40, true);
+  DsStoreDevice nor = {&source, dsNorFakeRead, NULL, 0, sizeof(source.bytes)};
+  DsNorScan scan;
+  CHECK(dsNorScanInit(scan, nor));
+  dsNorScanAll(scan);
+  DsNorReadLease lease;
+  dsNorReadLeaseInit(lease);
+  CHECK(dsNorReadLeaseBegin(lease, scan));
+  DsStoreFake target;
+  memset(target.bytes, 0xff, sizeof(target.bytes));
+  target.remaining = -1;
+  DsStoreDevice fram = {&target, dsStoreFakeRead, dsStoreFakeWrite, 0, sizeof(target.bytes)};
+  DsSnapshot snapshot;
+  CHECK(dsSnapshotInit(snapshot, fram));
+  dsStoreScanAll(snapshot);
+  DsNorStageTask task;
+  dsNorStageInit(task);
+  CHECK(dsNorStageBegin(task, lease, snapshot));
+  CHECK(!dsNorReadLeaseRelease(lease));
+  source.failRead = true;
+  for (int i = 0; i < 8; ++i) dsNorStageService(task);
+  CHECK_EQ(task.stream.status, DS_STREAM_WRITING);
+  CHECK_EQ(lease.status, DS_CANONICAL_WAIT);
+  source.failRead = false;
+  for (int i = 0; i < 40 && task.lease; ++i) dsNorStageService(task);
+  CHECK_EQ(task.stream.status, DS_STREAM_DONE);
+  CHECK_EQ(snapshot.latestCrc, lease.header.payloadCrc);
+  byte result[64];
+  CHECK(dsSnapshotRead(snapshot, 0, result, sizeof(result)));
+  for (byte i = 0; i < sizeof(result); ++i) CHECK_EQ(result[i], 40 + i);
+  CHECK(dsNorReadLeaseRelease(lease));
+}
+
+TEST(ds_nor_stage_rejects_corruption_since_scan_before_publication) {
+  linn::reset();
+  DsNorFake source = {};
+  dsNorFakeBank(source, 0, 1, 20, true);
+  memset(source.bytes + 256, 0xff, 256);
+  DsStoreDevice nor = {&source, dsNorFakeRead, NULL, 0, sizeof(source.bytes)};
+  DsNorScan scan;
+  CHECK(dsNorScanInit(scan, nor));
+  dsNorScanAll(scan);
+  DsNorReadLease lease;
+  dsNorReadLeaseInit(lease);
+  CHECK(dsNorReadLeaseBegin(lease, scan));
+  DsStoreFake target;
+  memset(target.bytes, 0xff, sizeof(target.bytes));
+  target.remaining = -1;
+  DsStoreDevice fram = {&target, dsStoreFakeRead, dsStoreFakeWrite, 0, sizeof(target.bytes)};
+  DsSnapshot snapshot;
+  CHECK(dsSnapshotInit(snapshot, fram));
+  dsStoreScanAll(snapshot);
+  byte previous[] = {7, 9, 11};
+  DsStoreSource previousSource = {previous, sizeof(previous)};
+  dsStoreWriteAll(snapshot, previousSource);
+  dsStoreCommitAll(snapshot);
+  source.bytes[DS_NOR_HEADER_BYTES + 5] ^= 1;
+  DsNorStageTask task;
+  dsNorStageInit(task);
+  CHECK(dsNorStageBegin(task, lease, snapshot));
+  for (int i = 0; i < 40 && task.lease; ++i) dsNorStageService(task);
+  CHECK_EQ(task.stream.status, DS_STREAM_FAILED);
+  CHECK(snapshot.found);
+  byte result[sizeof(previous)];
+  CHECK(dsSnapshotRead(snapshot, 0, result, sizeof(result)));
+  CHECK(!memcmp(previous, result, sizeof(result)));
+  CHECK(dsNorReadLeaseRelease(lease));
+}
+
+TEST(ds_nor_archive_pins_snapshot_until_verified_commit) {
+  linn::reset();
+  DsStoreFake source;
+  memset(source.bytes, 0xff, sizeof(source.bytes));
+  source.remaining = -1;
+  DsStoreDevice fram = {&source, dsStoreFakeRead, dsStoreFakeWrite, 0, sizeof(source.bytes)};
+  DsSnapshot snapshot;
+  CHECK(dsSnapshotInit(snapshot, fram));
+  dsStoreScanAll(snapshot);
+  byte payload[100];
+  for (byte i = 0; i < sizeof(payload); ++i) payload[i] = i + 3;
+  DsStoreSource input = {payload, sizeof(payload)};
+  dsStoreWriteAll(snapshot, input);
+  dsStoreCommitAll(snapshot);
+  DsSnapshotSliceLease lease;
+  dsSnapshotSliceLeaseInit(lease);
+  CHECK(dsSnapshotSliceLeaseBegin(lease, snapshot, 0, sizeof(payload)));
+  DsNorWriteFake target = {std::vector<byte>(16384, 0xff)};
+  DsStoreDevice nor = {&target, dsNorWriteFakeRead, NULL, 0, 16384};
+  DsNorIo io = {&target, dsNorWriteFakeRead, dsNorWriteFakeErase, dsNorWriteFakeProgram, dsNorWriteFakePoll};
+  DsNorScan scan;
+  CHECK(dsNorScanInit(scan, nor));
+  dsNorScanAll(scan);
+  DsNorArchiveTask task;
+  dsNorArchiveInit(task);
+  CHECK(dsNorArchiveBegin(task, lease, scan, io));
+  CHECK(!dsSnapshotSliceLeaseRelease(lease));
+  for (int i = 0; i < 500 && task.lease; ++i) dsNorArchiveService(task);
+  CHECK_EQ(task.write.status, DS_NOR_WRITE_DONE);
+  CHECK_EQ(scan.latest.payloadCrc, snapshot.latestCrc);
+  CHECK(!memcmp(target.bytes.data() + DS_NOR_HEADER_BYTES, payload, sizeof(payload)));
+  CHECK(dsSnapshotSliceLeaseRelease(lease));
+}
+
+TEST(ds_nor_archive_cancels_when_snapshot_identity_changes) {
+  linn::reset();
+  DsStoreFake source;
+  memset(source.bytes, 0xff, sizeof(source.bytes));
+  source.remaining = -1;
+  DsStoreDevice fram = {&source, dsStoreFakeRead, dsStoreFakeWrite, 0, sizeof(source.bytes)};
+  DsSnapshot snapshot;
+  CHECK(dsSnapshotInit(snapshot, fram));
+  dsStoreScanAll(snapshot);
+  byte payload[] = {1, 2, 3};
+  DsStoreSource input = {payload, sizeof(payload)};
+  dsStoreWriteAll(snapshot, input);
+  dsStoreCommitAll(snapshot);
+  DsSnapshotSliceLease lease;
+  dsSnapshotSliceLeaseInit(lease);
+  CHECK(dsSnapshotSliceLeaseBegin(lease, snapshot, 0, sizeof(payload)));
+  DsNorWriteFake target = {std::vector<byte>(16384, 0xff)};
+  DsStoreDevice nor = {&target, dsNorWriteFakeRead, NULL, 0, 16384};
+  DsNorIo io = {&target, dsNorWriteFakeRead, dsNorWriteFakeErase, dsNorWriteFakeProgram, dsNorWriteFakePoll};
+  DsNorScan scan;
+  CHECK(dsNorScanInit(scan, nor));
+  dsNorScanAll(scan);
+  DsNorArchiveTask task;
+  dsNorArchiveInit(task);
+  CHECK(dsNorArchiveBegin(task, lease, scan, io));
+  snapshot.latestGeneration++;
+  for (int i = 0; i < 500 && task.lease; ++i) dsNorArchiveService(task);
+  CHECK_EQ(task.write.status, DS_NOR_WRITE_FAILED);
+  CHECK(!scan.found);
+  snapshot.latestGeneration--;
+  CHECK(dsSnapshotSliceLeaseRelease(lease));
+}

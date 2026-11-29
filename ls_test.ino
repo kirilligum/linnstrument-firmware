@@ -279,7 +279,7 @@ void modeLoopManufacturingTest() {
 
 #include <malloc.h>
 
-extern char _end;
+extern "C" int _end;
 extern "C" char* sbrk(int i);
 char* ramstart = (char*)0x20070000;
 char* ramend = (char*)0x20088000;
@@ -296,7 +296,7 @@ void debugFreeRam() {
     Serial.print("RAM dynamic:");
     Serial.print(mi.uordblks);
     Serial.print(" static:");
-    Serial.print(&_end - ramstart);
+    Serial.print((char*)&_end - ramstart);
     Serial.print(" free:");
     Serial.println(stack_ptr - heapend + mi.fordblks);
   }

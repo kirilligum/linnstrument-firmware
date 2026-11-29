@@ -1,0 +1,5 @@
+# Binary event source audit
+
+The pinned Dreamsequence main script and Crow source in `build/pinned-dreamsequence-audit` match the SHA-256 values in `source-manifest.json`. In those two files, the main script declares sequence start and reset as trigger binaries; the Crow source declares tuning as a trigger and legato as a toggle. The upstream `do_events` code also handles a momentary binary by setting it, then clearing it after 0.2 seconds. The current experimental firmware has no `momentary` implementation by that name.
+
+This limited declaration scan does not prove that a momentary target is unnecessary: Norns NB players or other dynamically supplied parameters can introduce their own behaviors. The approved port targets the musical workflow on this instrument, and arbitrary external Norns plugins are not yet given a representation. Determine the actual supported target inventory and adaptation before marking momentary behavior complete or inventing an unused event type. The existing event trigger and virtual pulse code may supply pieces but is not proof of equivalent generic momentary behavior.

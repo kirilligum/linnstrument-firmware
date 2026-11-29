@@ -21,6 +21,7 @@ const char* countDownCode = "5, 4, 3, 2, 1 ...\n";
 const byte countDownLength = 18;
 const char* linnGoCode = "LinnStruments are go!\n"; 
 const char* ackCode = "ACK\n";
+const char stockLibraryProtocol[] = "DSB-LDSQ-LIB\x01";
 const char* linnStrumentControlCode = "LC\n";
 const byte linnStrumentControlLength = 3;
 
@@ -37,7 +38,10 @@ enum linnCommands {
   RestoreProject = 'q',
   RestoreSettings = 'r',
   SendSettings = 's',
-  SwitchToMidi = 'm'
+  SwitchToMidi = 'm',
+  ProbeStockLibrary = 'd',
+  BackupStockObject = 'B',
+  RestoreStockObject = 'U'
 };
 
 byte codePos = 0;
@@ -59,7 +63,7 @@ uint32_t crc_update(uint32_t crc, uint8_t data) {
     return crc;
 }
 
-uint32_t crc_byte_array(uint8_t* s, uint8_t size) {
+uint32_t crc_byte_array(const uint8_t* s, uint8_t size) {
   uint32_t crc = ~0L;
   for (uint8_t i = 0; i < size; ++i) {
     crc = crc_update(crc, *s++);
@@ -69,6 +73,7 @@ uint32_t crc_byte_array(uint8_t* s, uint8_t size) {
 }
 
 void handleSerialIO() {
+  if (dsStockSerialService()) return;
   // if no serial data is available, return
   if (Serial.available() <= 0) {
     return;
@@ -80,6 +85,21 @@ void handleSerialIO() {
   // check for a recognized command
   if (waitingForCommands) {
     switch (d) {
+      case ProbeStockLibrary:
+      {
+        if (Device.serialMode && LINNMODEL == 200)
+          Serial.write((const byte*)stockLibraryProtocol, sizeof(stockLibraryProtocol) - 1);
+        waitingForCommands = false;
+        break;
+      }
+
+      case BackupStockObject:
+      case RestoreStockObject:
+      {
+        dsStockSerialBegin(d == RestoreStockObject);
+        break;
+      }
+
       case SendSettings:
       {
         serialSendSettings();
@@ -274,6 +294,11 @@ void serialRestoreSettings() {
   int32_t settingsSize;
   memcpy(&settingsSize, buff1, sizeof(int32_t));
 
+  if (settingsSize <= 0 || !dueFlashWritableRange(LINN_FLASH_WRITE_LIMIT, SETTINGS_OFFSET, (uint32_t)settingsSize)) {
+    waitingForCommands = false;
+    return;
+  }
+
   Serial.write(ackCode);
 
   // restore the actual settings
@@ -294,7 +319,14 @@ void serialRestoreSettings() {
     if (crc == -1)      return;
     else if (crc == 0)  continue;
 
-    dueFlashStorage.write(projectOffset, buff2, actual);
+    if (!dueFlashStorage.write(projectOffset, buff2, actual)) {
+      waitingForCommands = false;
+      return;
+    }
+    if (memcmp(dueFlashStorage.readAddress(projectOffset), buff2, actual) != 0) {
+      waitingForCommands = false;
+      return;
+    }
 
     remaining -= actual;
     projectOffset += actual;
@@ -302,26 +334,37 @@ void serialRestoreSettings() {
 
   boolean settingsApplied = upgradeConfigurationSettings(settingsSize, dueFlashStorage.readAddress(SETTINGS_OFFSET));
 
-  // activate the retrieved settings
-  if (settingsApplied) {
-    applyConfiguration();
+  // Do not acknowledge a restore the firmware could not apply.
+  if (!settingsApplied) {
+    waitingForCommands = false;
+    return;
   }
+  Device.serialMode = true;
+  applyConfiguration();
 
-  // send the acknowledgement of success
+  // Keep serial I/O physically active until the restored settings are verified.
+  if (sequencerIsRunning()) { waitingForCommands = false; return; }
+  if (Device.operatingLowPower) {
+    Device.operatingLowPower = false;
+    applyLedInterval();
+    applyMidiInterval();
+  }
+  Project.tempo = FXD4_TO_INT(fxd4CurrentTempo);
+  Device.serialMode = false;
+  disableLedDisplay();
+  boolean stored = writeSettingsToFlashCore();
+  Device.serialMode = true;
+  enableLedDisplay();
+  if (!stored) { waitingForCommands = false; return; }
+
   Serial.write(ackCode);
   delayUsec(1000000);
-
-  // Turn off OS upgrade mode
   switchSerialMode(false);
 
-  // Enable normal playing mode and ensure calibration is fully turned off
-  if (settingsApplied && Device.calibrated) {
+  if (Device.calibrated) {
     setDisplayMode(displayNormal);
     clearLed(0, GLOBAL_SETTINGS_ROW);
-
-    storeSettings();
   }
-  // turn on calibration instead if no new settings were applied and default settings are used
   else {
     setDisplayMode(displayCalibration);
     controlButton = GLOBAL_SETTINGS_ROW;
@@ -368,13 +411,9 @@ int32_t serialSendProjectSize() {
   return projectSize;
 }
 
-void serialSendProjectRaw(int32_t projectSize, byte projectNumber) {
-  byte marker = dueFlashStorage.read(PROJECTS_OFFSET);
-
+void serialSendProjectRaw(int32_t projectSize, byte prjIndex) {
   // send the actual settings
   const uint8_t batchsize = 96;
-
-  byte prjIndex = dueFlashStorage.read(PROJECT_INDEX_OFFSET(marker, projectNumber));
   uint32_t projectOffset = PROJECTS_OFFSET + PROJECTS_MARKERS_SIZE + prjIndex * SINGLE_PROJECT_SIZE;
   int32_t remaining = projectSize;
 
@@ -405,12 +444,14 @@ void serialSendSingleProject() {
   if (!serialWaitForMaximumTwoSeconds()) return;
   
   uint8_t projectNumber = Serial.read();
+  byte marker, indexes[PROJECT_INDEXES_COUNT];
+  if (projectNumber >= MAX_PROJECTS || !readValidProjectMap(marker, indexes)) { waitingForCommands = false; return; }
   Serial.write(ackCode);
 
   Serial.write(Device.version);
 
   int32_t projectSize = serialSendProjectSize();
-  serialSendProjectRaw(projectSize, projectNumber);
+  serialSendProjectRaw(projectSize, indexes[projectNumber]);
 
   Serial.write(ackCode);
 }
@@ -421,13 +462,16 @@ void serialSendProjects() {
   clearDisplayImmediately();
   delayUsec(1000);
 
+  byte marker, indexes[PROJECT_INDEXES_COUNT];
+  if (!readValidProjectMap(marker, indexes)) { waitingForCommands = false; return; }
+
   // send the count of projects
   Serial.write((byte)MAX_PROJECTS);
 
   int32_t projectSize = serialSendProjectSize();
 
   for (byte p = 0; p < MAX_PROJECTS; ++p) {
-    serialSendProjectRaw(projectSize, p);
+    serialSendProjectRaw(projectSize, indexes[p]);
   }
 
   Serial.write(ackCode);
@@ -468,12 +512,12 @@ void serialRestoreProject() {
   if (!serialWaitForMaximumTwoSeconds()) return;
 
   uint8_t p = Serial.read();
+  LinnProjectRestore restore;
+  linnProjectRestoreInit(restore);
+  if (!linnProjectRestoreBegin(restore, p, projectSize)) { waitingForCommands = false; return; }
   Serial.write(ackCode);
 
   // write the actual project
-  byte marker = dueFlashStorage.read(PROJECTS_OFFSET);
-  byte prjIndex = dueFlashStorage.read(PROJECT_INDEX_OFFSET(marker, p));
-  uint32_t projectOffset = PROJECTS_OFFSET + PROJECTS_MARKERS_SIZE + prjIndex * SINGLE_PROJECT_SIZE;
 
   const uint8_t batchsize = 96;
   byte buff2[batchsize];
@@ -491,13 +535,18 @@ void serialRestoreProject() {
     if (crc == -1)      return;
     else if (crc == 0)  continue;
 
-    dueFlashStorage.write(projectOffset, buff2, actual);
-
+    LinnProjectRestoreStatus status = linnProjectRestoreWrite(restore, buff2, actual);
+    if (status != LINN_RESTORE_WRITING && status != LINN_RESTORE_READY) {
+      waitingForCommands = false;
+      return;
+    }
     remaining -= actual;
-    projectOffset += actual;
   }
 
-  // finished
+  if (linnProjectRestoreCommit(restore) != LINN_RESTORE_DONE) {
+    waitingForCommands = false;
+    return;
+  }
   Serial.write(ackCode);
   delayUsec(500000);
 }

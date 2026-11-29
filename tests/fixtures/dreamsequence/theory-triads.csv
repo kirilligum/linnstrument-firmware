@@ -1,0 +1,127 @@
+scale,degree,interval1,interval2,interval3,default_mask
+Major,1,0,4,7,661
+Major,2,2,5,9,661
+Major,3,4,7,11,661
+Major,4,5,9,12,661
+Major,5,7,11,14,661
+Major,6,9,12,16,661
+Major,7,11,14,17,661
+Major,8,12,16,19,661
+Major,9,14,17,21,661
+Major,10,16,19,23,661
+Major,11,17,21,24,661
+Major,12,19,23,26,661
+Major,13,21,24,28,661
+Major,14,23,26,29,661
+Natural Minor,1,0,3,7,1193
+Natural Minor,2,2,5,8,1193
+Natural Minor,3,3,7,10,1193
+Natural Minor,4,5,8,12,1193
+Natural Minor,5,7,10,14,1193
+Natural Minor,6,8,12,15,1193
+Natural Minor,7,10,14,17,1193
+Natural Minor,8,12,15,19,1193
+Natural Minor,9,14,17,20,1193
+Natural Minor,10,15,19,22,1193
+Natural Minor,11,17,20,24,1193
+Natural Minor,12,19,22,26,1193
+Natural Minor,13,20,24,27,1193
+Natural Minor,14,22,26,29,1193
+Harmonic Minor,1,0,3,7,169
+Harmonic Minor,2,2,5,8,169
+Harmonic Minor,3,3,7,11,169
+Harmonic Minor,4,5,8,12,169
+Harmonic Minor,5,7,11,14,169
+Harmonic Minor,6,8,12,15,169
+Harmonic Minor,7,11,14,17,169
+Harmonic Minor,8,12,15,19,169
+Harmonic Minor,9,14,17,20,169
+Harmonic Minor,10,15,19,23,169
+Harmonic Minor,11,17,20,24,169
+Harmonic Minor,12,19,23,26,169
+Harmonic Minor,13,20,24,27,169
+Harmonic Minor,14,23,26,29,169
+Melodic Minor,1,0,3,7,169
+Melodic Minor,2,2,5,9,169
+Melodic Minor,3,3,7,11,169
+Melodic Minor,4,5,9,12,169
+Melodic Minor,5,7,11,14,169
+Melodic Minor,6,9,12,15,169
+Melodic Minor,7,11,14,17,169
+Melodic Minor,8,12,15,19,169
+Melodic Minor,9,14,17,21,169
+Melodic Minor,10,15,19,23,169
+Melodic Minor,11,17,21,24,169
+Melodic Minor,12,19,23,26,169
+Melodic Minor,13,21,24,27,169
+Melodic Minor,14,23,26,29,169
+Dorian,1,0,3,7,1193
+Dorian,2,2,5,9,1193
+Dorian,3,3,7,10,1193
+Dorian,4,5,9,12,1193
+Dorian,5,7,10,14,1193
+Dorian,6,9,12,15,1193
+Dorian,7,10,14,17,1193
+Dorian,8,12,15,19,1193
+Dorian,9,14,17,21,1193
+Dorian,10,15,19,22,1193
+Dorian,11,17,21,24,1193
+Dorian,12,19,22,26,1193
+Dorian,13,21,24,27,1193
+Dorian,14,22,26,29,1193
+Phrygian,1,0,3,7,1193
+Phrygian,2,1,5,8,1193
+Phrygian,3,3,7,10,1193
+Phrygian,4,5,8,12,1193
+Phrygian,5,7,10,13,1193
+Phrygian,6,8,12,15,1193
+Phrygian,7,10,13,17,1193
+Phrygian,8,12,15,19,1193
+Phrygian,9,13,17,20,1193
+Phrygian,10,15,19,22,1193
+Phrygian,11,17,20,24,1193
+Phrygian,12,19,22,25,1193
+Phrygian,13,20,24,27,1193
+Phrygian,14,22,25,29,1193
+Lydian,1,0,4,7,661
+Lydian,2,2,6,9,661
+Lydian,3,4,7,11,661
+Lydian,4,6,9,12,661
+Lydian,5,7,11,14,661
+Lydian,6,9,12,16,661
+Lydian,7,11,14,18,661
+Lydian,8,12,16,19,661
+Lydian,9,14,18,21,661
+Lydian,10,16,19,23,661
+Lydian,11,18,21,24,661
+Lydian,12,19,23,26,661
+Lydian,13,21,24,28,661
+Lydian,14,23,26,30,661
+Mixolydian,1,0,4,7,661
+Mixolydian,2,2,5,9,661
+Mixolydian,3,4,7,10,661
+Mixolydian,4,5,9,12,661
+Mixolydian,5,7,10,14,661
+Mixolydian,6,9,12,16,661
+Mixolydian,7,10,14,17,661
+Mixolydian,8,12,16,19,661
+Mixolydian,9,14,17,21,661
+Mixolydian,10,16,19,22,661
+Mixolydian,11,17,21,24,661
+Mixolydian,12,19,22,26,661
+Mixolydian,13,21,24,28,661
+Mixolydian,14,22,26,29,661
+Locrian,1,0,3,6,1129
+Locrian,2,1,5,8,1129
+Locrian,3,3,6,10,1129
+Locrian,4,5,8,12,1129
+Locrian,5,6,10,13,1129
+Locrian,6,8,12,15,1129
+Locrian,7,10,13,17,1129
+Locrian,8,12,15,18,1129
+Locrian,9,13,17,20,1129
+Locrian,10,15,18,22,1129
+Locrian,11,17,20,24,1129
+Locrian,12,18,22,25,1129
+Locrian,13,20,24,27,1129
+Locrian,14,22,25,29,1129

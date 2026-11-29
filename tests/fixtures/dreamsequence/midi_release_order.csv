@@ -1,0 +1,5 @@
+tick,event,note,velocity,channel
+0,on,60,88,1
+0,on,64,88,1
+2,off,64,0,1
+2,off,60,0,1

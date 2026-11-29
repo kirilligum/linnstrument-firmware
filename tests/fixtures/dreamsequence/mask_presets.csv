@@ -1,0 +1,47 @@
+index,name,intervals
+1,Altered Scale,013468a
+2,Balinese,01378
+3,Blues Major Pentatonic,02579
+4,Blues Minor Pentatonic,0358a
+5,Blues Scale,03567a
+6,Chromatic,0123456789ab
+7,Diminished Half Whole,0134679a
+8,Diminished Whole Half,0235689b
+9,Dorian,023579a
+10,Dorian Bebop,0234579a
+11,Double Harmonic,014578b
+12,East Indian Purvi,014678b
+13,Eight Tone Spanish,0134568a
+14,Enigmatic,01468ab
+15,Gagaku Rittsu Sen Pou,02579a
+16,Harmonic Major,024578b
+17,Harmonic Minor,023578b
+18,Hungarian Major,034679a
+19,Hungarian Minor,023678b
+20,In Sen Pou,01528
+21,Iwato,0156a
+22,Melodic Minor,023579b
+23,Leading Whole Tone,02468ab
+24,Locrian,013568a
+25,Lydian,024679b
+26,Lydian Minor,024678a
+27,Major,024579b
+28,Major Bebop,0245789b
+29,Major Locrian,024568a
+30,Major Pentatonic,02479
+31,Minor Pentatonic,0357a
+32,Minor Pentatonic ♭5,0356a
+33,Mixolydian,024579a
+34,Mixolydian Bebop,024579ab
+35,Natural Minor,023578a
+36,Neapolitan Major,013579b
+37,Neapolitan Minor,013578b
+38,Okinawa,0457b
+39,Oriental,014569a
+40,Overtone,024679a
+41,Persian,014568b
+42,Phrygian,013578a
+43,Prometheus,02469a
+44,Six Tone Symmetrical,014589b
+45,Suspended Pentatonic,0257a
+46,Whole Tone,02468a

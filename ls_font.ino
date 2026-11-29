@@ -19,82 +19,100 @@ Several sized of fonts are defined to take up a different amount of space on the
 surface.
 **************************************************************************************************/
 
-struct Character {
-  byte width;
-  const char* data;
+constexpr byte fontEncodeRow(const char* data, unsigned width, unsigned row, unsigned col) {
+  return col == width ? 0 : (byte)((data[row * width + col] != ' ' ? (1u << col) : 0u) |
+                                   fontEncodeRow(data, width, row, col + 1));
+}
+
+constexpr byte fontSafeRow(const char* data, unsigned width, unsigned height, unsigned row) {
+  return row < height ? fontEncodeRow(data, width, row, 0) : byte(0);
+}
+
+template<unsigned W, unsigned H, unsigned N> struct FontGlyphBuilder {
+  static_assert(W > 0 && W <= 8 && H > 0 && H <= 8 && N == W * H + 1, "font glyph dimensions");
+  static constexpr Character make(const char (&data)[N]) {
+    return Character{byte(W), {fontSafeRow(data, W, H, 0), fontSafeRow(data, W, H, 1),
+      fontSafeRow(data, W, H, 2), fontSafeRow(data, W, H, 3), fontSafeRow(data, W, H, 4),
+      fontSafeRow(data, W, H, 5), fontSafeRow(data, W, H, 6), fontSafeRow(data, W, H, 7)}};
+  }
 };
+
+template<unsigned W, unsigned H, unsigned N> constexpr Character fontMakeGlyph(const char (&data)[N]) {
+  return FontGlyphBuilder<W, H, N>::make(data);
+}
+
 
 /******************************************* Tiny Font *******************************************/
 
-static Character tiny_blank = { 2,
+static constexpr Character tiny_blank = fontMakeGlyph<2, 4>(
   "  "
   "  "
   "  "
-  "  "  };
+  "  "  );
 
-static Character tiny_0 = { 3,
+static constexpr Character tiny_0 = fontMakeGlyph<3, 4>(
   "000"
   "0 0"
   "0 0"
-  "000" };
+  "000" );
 
-static Character tiny_1 = { 2,
+static constexpr Character tiny_1 = fontMakeGlyph<2, 4>(
   " 0"
   "00"
   " 0"
-  " 0" };
+  " 0" );
 
-static Character tiny_2 = { 3,
+static constexpr Character tiny_2 = fontMakeGlyph<3, 4>(
   "000"
   "  0"
   "00 "
-  "000" };
+  "000" );
 
-static Character tiny_3 = { 3,
+static constexpr Character tiny_3 = fontMakeGlyph<3, 4>(
   "000"
   " 0 "
   "  0"
-  "00 " };
+  "00 " );
 
-static Character tiny_4 = { 3,
+static constexpr Character tiny_4 = fontMakeGlyph<3, 4>(
   "0 0"
   "0 0"
   "000"
-  "  0" };
+  "  0" );
 
-static Character tiny_5 = { 3,
+static constexpr Character tiny_5 = fontMakeGlyph<3, 4>(
   "000"
   "00 "
   "  0"
-  "00 " };
+  "00 " );
 
-static Character tiny_6 = { 3,
+static constexpr Character tiny_6 = fontMakeGlyph<3, 4>(
   "0  "
   "000"
   "0 0"
-  "000" };
+  "000" );
 
-static Character tiny_7 = { 3,
+static constexpr Character tiny_7 = fontMakeGlyph<3, 4>(
   "000"
   "  0"
   " 0 "
-  "0  " };
+  "0  " );
 
-static Character tiny_8 = { 3,
+static constexpr Character tiny_8 = fontMakeGlyph<3, 4>(
   "000"
   "000"
   "0 0"
-  "000" };
+  "000" );
 
-static Character tiny_9 = { 3,
+static constexpr Character tiny_9 = fontMakeGlyph<3, 4>(
   "000"
   "0 0"
   "000"
-  "  0" };
+  "  0" );
 
 /******************************************* Small Font ******************************************/
 
-static Character small_blank = { 2,
+static constexpr Character small_blank = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "  "
@@ -102,9 +120,9 @@ static Character small_blank = { 2,
   "  "
   "  "
   "  "
-  "  "  };
+  "  "  );
 
-static Character small_excl = { 3,
+static constexpr Character small_excl = fontMakeGlyph<3, 8>(
   "   "
   "   "
   " 0 "
@@ -112,9 +130,9 @@ static Character small_excl = { 3,
   " 0 "
   "   "
   " 0 "
-  "   " };
+  "   " );
 
-static Character small_quot = { 2,
+static constexpr Character small_quot = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "00"
@@ -122,9 +140,9 @@ static Character small_quot = { 2,
   "  "
   "  "
   "  "
-  "  " };
+  "  " );
 
-static Character small_hash = { 5,
+static constexpr Character small_hash = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0 0 "
@@ -132,9 +150,9 @@ static Character small_hash = { 5,
   " 0 0 "
   "00000"
   " 0 0 "
-  "     " };
+  "     " );
 
-static Character small_dollar = { 5,
+static constexpr Character small_dollar = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 000 "
@@ -142,9 +160,9 @@ static Character small_dollar = { 5,
   " 000 "
   "  0 0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character small_perc = { 5,
+static constexpr Character small_perc = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0   "
@@ -152,9 +170,9 @@ static Character small_perc = { 5,
   "  0  "
   " 0   "
   "   0 "
-  "     " };
+  "     " );
 
-static Character small_amp = { 5,
+static constexpr Character small_amp = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 00  "
@@ -162,9 +180,9 @@ static Character small_amp = { 5,
   " 00  "
   "0  00"
   " 00 0"
-  "     " };
+  "     " );
 
-static Character small_squot = { 3,
+static constexpr Character small_squot = fontMakeGlyph<3, 8>(
   "   "
   "   "
   " 0 "
@@ -172,9 +190,9 @@ static Character small_squot = { 3,
   "   "
   "   "
   "   "
-  "   " };
+  "   " );
 
-static Character small_lparen = { 2,
+static constexpr Character small_lparen = fontMakeGlyph<2, 8>(
   "  "
   "  "
   " 0"
@@ -182,9 +200,9 @@ static Character small_lparen = { 2,
   "0 "
   "0 "
   " 0"
-  "  " };
+  "  " );
 
-static Character small_rparen = { 2,
+static constexpr Character small_rparen = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "0 "
@@ -192,9 +210,9 @@ static Character small_rparen = { 2,
   " 0"
   " 0"
   "0 "
-  "  " };
+  "  " );
 
-static Character small_mult = { 5,
+static constexpr Character small_mult = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0 0 0"
@@ -202,9 +220,9 @@ static Character small_mult = { 5,
   "00000"
   " 000 "
   "0 0 0"
-  "     " };
+  "     " );
 
-static Character small_plus = { 3,
+static constexpr Character small_plus = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -212,9 +230,9 @@ static Character small_plus = { 3,
   "000"
   " 0 "
   "   "
-  "   " };
+  "   " );
 
-static Character small_comma = { 2,
+static constexpr Character small_comma = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "  "
@@ -222,9 +240,9 @@ static Character small_comma = { 2,
   "  "
   " 0"
   " 0"
-  "0 " };
+  "0 " );
 
-static Character small_minus = { 3,
+static constexpr Character small_minus = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -232,9 +250,9 @@ static Character small_minus = { 3,
   "000"
   "   "
   "   "
-  "   " };
+  "   " );
 
-static Character small_dot = { 1,
+static constexpr Character small_dot = fontMakeGlyph<1, 8>(
   " "
   " "
   " "
@@ -242,9 +260,9 @@ static Character small_dot = { 1,
   " "
   " "
   "0"
-  " " };
+  " " );
 
-static Character small_div = { 3,
+static constexpr Character small_div = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -252,9 +270,9 @@ static Character small_div = { 3,
   " 0 "
   "0  "
   "   "
-  "   " };
+  "   " );
 
-static Character small_0 = { 4,
+static constexpr Character small_0 = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -262,9 +280,9 @@ static Character small_0 = { 4,
   "0  0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_1 = { 2,
+static constexpr Character small_1 = fontMakeGlyph<2, 8>(
   "  "
   " 0"
   "00"
@@ -272,9 +290,9 @@ static Character small_1 = { 2,
   " 0"
   " 0"
   " 0"
-  "  " };
+  "  " );
 
-static Character small_2 = { 4,
+static constexpr Character small_2 = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -282,9 +300,9 @@ static Character small_2 = { 4,
   " 0  "
   "0   "
   "0000"
-  "    " };
+  "    " );
 
-static Character small_3 = { 4,
+static constexpr Character small_3 = fontMakeGlyph<4, 8>(
   "    "
   "000 "
   "   0"
@@ -292,9 +310,9 @@ static Character small_3 = { 4,
   "   0"
   "   0"
   "000 "
-  "    " };
+  "    " );
 
-static Character small_4 = { 4,
+static constexpr Character small_4 = fontMakeGlyph<4, 8>(
   "    "
   "  00"
   " 0 0"
@@ -302,9 +320,9 @@ static Character small_4 = { 4,
   "0000"
   "   0"
   "   0"
-  "    " };
+  "    " );
 
-static Character small_5 = { 4,
+static constexpr Character small_5 = fontMakeGlyph<4, 8>(
   "    "
   "0000"
   "0   "
@@ -312,9 +330,9 @@ static Character small_5 = { 4,
   "   0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_6 = { 4,
+static constexpr Character small_6 = fontMakeGlyph<4, 8>(
   "    "
   " 000"
   "0   "
@@ -322,9 +340,9 @@ static Character small_6 = { 4,
   "0  0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_7 = { 4,
+static constexpr Character small_7 = fontMakeGlyph<4, 8>(
   "    "
   "0000"
   "   0"
@@ -332,9 +350,9 @@ static Character small_7 = { 4,
   "  0 "
   " 0  "
   "0   "
-  "    " };
+  "    " );
 
-static Character small_8 = { 4,
+static constexpr Character small_8 = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -342,9 +360,9 @@ static Character small_8 = { 4,
   "0  0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_9 = { 4,
+static constexpr Character small_9 = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -352,9 +370,9 @@ static Character small_9 = { 4,
   "   0"
   "  0 "
   " 0  "
-  "    " };
+  "    " );
 
-static Character small_colon = { 2,
+static constexpr Character small_colon = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "  "
@@ -362,9 +380,9 @@ static Character small_colon = { 2,
   "  "
   "0 "
   "  "
-  "  " };
+  "  " );
 
-static Character small_semi = { 2,
+static constexpr Character small_semi = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "  "
@@ -372,9 +390,9 @@ static Character small_semi = { 2,
   " 0"
   "  "
   " 0"
-  "0 " };
+  "0 " );
 
-static Character small_lt = { 3,
+static constexpr Character small_lt = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "  0"
@@ -382,9 +400,9 @@ static Character small_lt = { 3,
   "0  "
   " 0 "
   "  0"
-  "   " };
+  "   " );
 
-static Character small_eq = { 3,
+static constexpr Character small_eq = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -392,9 +410,9 @@ static Character small_eq = { 3,
   "   "
   "000"
   "   "
-  "   " };
+  "   " );
 
-static Character small_gt = { 3,
+static constexpr Character small_gt = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "0  "
@@ -402,9 +420,9 @@ static Character small_gt = { 3,
   "  0"
   " 0 "
   "0  "
-  "   " };
+  "   " );
 
-static Character small_quest = { 3,
+static constexpr Character small_quest = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "00 "
@@ -412,9 +430,9 @@ static Character small_quest = { 3,
   " 0 "
   "   "
   " 0 "
-  "   " };
+  "   " );
 
-static Character small_at = { 5,
+static constexpr Character small_at = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 000 "
@@ -422,9 +440,9 @@ static Character small_at = { 5,
   "0  0 "
   "0    "
   " 000 "
-  "     " };
+  "     " );
 
-static Character small_A = { 4,
+static constexpr Character small_A = fontMakeGlyph<4, 8>(
   "    "
   "    "
   " 00 "
@@ -432,9 +450,9 @@ static Character small_A = { 4,
   "0000"
   "0  0"
   "0  0"
-  "    " };
+  "    " );
 
-static Character small_B = { 4,
+static constexpr Character small_B = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "000 "
@@ -442,9 +460,9 @@ static Character small_B = { 4,
   "000 "
   "0  0"
   "000 "
-  "    " };
+  "    " );
 
-static Character small_C = { 4,
+static constexpr Character small_C = fontMakeGlyph<4, 8>(
   "    "
   "    "
   " 000"
@@ -452,9 +470,9 @@ static Character small_C = { 4,
   "0   "
   "0   "
   " 000"
-  "    " };
+  "    " );
 
-static Character small_D = { 4,
+static constexpr Character small_D = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "000 "
@@ -462,9 +480,9 @@ static Character small_D = { 4,
   "0  0"
   "0  0"
   "000 "
-  "    " };
+  "    " );
 
-static Character small_E = { 3,
+static constexpr Character small_E = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "000"
@@ -472,9 +490,9 @@ static Character small_E = { 3,
   "00 "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character small_F = { 3,
+static constexpr Character small_F = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "000"
@@ -482,9 +500,9 @@ static Character small_F = { 3,
   "00 "
   "0  "
   "0  "
-  "   " };
+  "   " );
 
-static Character small_G = { 4,
+static constexpr Character small_G = fontMakeGlyph<4, 8>(
   "    "
   "    "
   " 00 "
@@ -492,9 +510,9 @@ static Character small_G = { 4,
   "0 00"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_H = { 4,
+static constexpr Character small_H = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "0  0"
@@ -502,9 +520,9 @@ static Character small_H = { 4,
   "0000"
   "0  0"
   "0  0"
-  "    " };
+  "    " );
 
-static Character small_I = { 3,
+static constexpr Character small_I = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "000"
@@ -512,9 +530,9 @@ static Character small_I = { 3,
   " 0 "
   " 0 "
   "000"
-  "   " };
+  "   " );
 
-static Character small_J = { 3,
+static constexpr Character small_J = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "000"
@@ -522,9 +540,9 @@ static Character small_J = { 3,
   "  0"
   "  0"
   "00 "
-  "   " };
+  "   " );
 
-static Character small_K = { 4,
+static constexpr Character small_K = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "0  0"
@@ -532,9 +550,9 @@ static Character small_K = { 4,
   "00  "
   "0 0 "
   "0  0"
-  "    " };
+  "    " );
 
-static Character small_L = { 3,
+static constexpr Character small_L = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "0  "
@@ -542,9 +560,9 @@ static Character small_L = { 3,
   "0  "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character small_M = { 5,
+static constexpr Character small_M = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0   0"
@@ -552,9 +570,9 @@ static Character small_M = { 5,
   "0 0 0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character small_N = { 4,
+static constexpr Character small_N = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "0  0"
@@ -562,9 +580,9 @@ static Character small_N = { 4,
   "0 00"
   "0  0"
   "0  0"
-  "    " };
+  "    " );
 
-static Character small_O = { 4,
+static constexpr Character small_O = fontMakeGlyph<4, 8>(
   "    "
   "    "
   " 00 "
@@ -572,9 +590,9 @@ static Character small_O = { 4,
   "0  0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_P = { 4,
+static constexpr Character small_P = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "000 "
@@ -582,9 +600,9 @@ static Character small_P = { 4,
   "000 "
   "0   "
   "0   "
-  "    " };
+  "    " );
 
-static Character small_Q = { 4,
+static constexpr Character small_Q = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 00  "
@@ -592,9 +610,9 @@ static Character small_Q = { 4,
   "0 00 "
   "0  0 "
   " 00 0"
-  "     " };
+  "     " );
 
-static Character small_R = { 4,
+static constexpr Character small_R = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "000 "
@@ -602,9 +620,9 @@ static Character small_R = { 4,
   "000 "
   "0 0 "
   "0  0"
-  "    " };
+  "    " );
 
-static Character small_S = { 4,
+static constexpr Character small_S = fontMakeGlyph<4, 8>(
   "    "
   "    "
   " 000"
@@ -612,9 +630,9 @@ static Character small_S = { 4,
   " 00 "
   "   0"
   "000 "
-  "    " };
+  "    " );
 
-static Character small_T = { 3,
+static constexpr Character small_T = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "000"
@@ -622,9 +640,9 @@ static Character small_T = { 3,
   " 0 "
   " 0 "
   " 0 "
-  "   " };
+  "   " );
 
-static Character small_t = { 3,
+static constexpr Character small_t = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "0  "
@@ -632,9 +650,9 @@ static Character small_t = { 3,
   "0  "
   "0  "
   " 00"
-  "   " };
+  "   " );
 
-static Character small_U = { 4,
+static constexpr Character small_U = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "0  0"
@@ -642,9 +660,9 @@ static Character small_U = { 4,
   "0  0"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character small_V = { 5,
+static constexpr Character small_V = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0   0"
@@ -652,9 +670,9 @@ static Character small_V = { 5,
   "0   0"
   " 0 0 "
   "  0  "
-  "     " };
+  "     " );
 
-static Character small_W = { 5,
+static constexpr Character small_W = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0   0"
@@ -662,9 +680,9 @@ static Character small_W = { 5,
   "0 0 0"
   "00 00"
   "0   0"
-  "     " };
+  "     " );
 
-static Character small_X = { 5,
+static constexpr Character small_X = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0   0"
@@ -672,9 +690,9 @@ static Character small_X = { 5,
   "  0  "
   " 0 0 "
   "0   0"
-  "     " };
+  "     " );
 
-static Character small_Y = { 5,
+static constexpr Character small_Y = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0   0"
@@ -682,9 +700,9 @@ static Character small_Y = { 5,
   "  0  "
   "  0  "
   "  0  "
-  "     " };
+  "     " );
 
-static Character small_Z = { 4,
+static constexpr Character small_Z = fontMakeGlyph<4, 8>(
   "    "
   "    "
   "0000"
@@ -692,9 +710,9 @@ static Character small_Z = { 4,
   "  0 "
   " 0  "
   "0000"
-  "    " };
+  "    " );
 
-static Character small_lsqbrack = { 2,
+static constexpr Character small_lsqbrack = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "00"
@@ -702,9 +720,9 @@ static Character small_lsqbrack = { 2,
   "0 "
   "0 "
   "00"
-  "  " };
+  "  " );
 
-static Character small_backslash = { 3,
+static constexpr Character small_backslash = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -712,19 +730,19 @@ static Character small_backslash = { 3,
   " 0 "
   "  0"
   "   "
-  "   " };
+  "   " );
 
-static Character small_rsqbrack =  { 3,
-  "  "
-  "  "
-  "00"
-  " 0"
-  " 0"
-  " 0"
-  "00"
-  "  " };
+static constexpr Character small_rsqbrack = fontMakeGlyph<3, 8>(
+  "   "
+  "   "
+  "00 "
+  " 0 "
+  " 0 "
+  " 0 "
+  "00 "
+  "   " );
 
-static Character small_pow = { 3,
+static constexpr Character small_pow = fontMakeGlyph<3, 8>(
   "   "
   "   "
   " 0 "
@@ -732,9 +750,9 @@ static Character small_pow = { 3,
   "   "
   "   "
   "   "
-  "   " };
+  "   " );
 
-static Character small_under = { 3,
+static constexpr Character small_under = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -742,19 +760,19 @@ static Character small_under = { 3,
   "   "
   "   "
   "000"
-  "   " };
+  "   " );
 
-static Character small_backtick = { 3,
-  "  "
-  "  "
-  "0 "
-  " 0"
-  "  "
-  "  "
-  "  "
-  "  " };
+static constexpr Character small_backtick = fontMakeGlyph<3, 8>(
+  "   "
+  "   "
+  "0  "
+  " 0 "
+  "   "
+  "   "
+  "   "
+  "   " );
 
-static Character small_lbrace = { 3,
+static constexpr Character small_lbrace = fontMakeGlyph<3, 8>(
   "   "
   "   "
   " 00"
@@ -762,9 +780,9 @@ static Character small_lbrace = { 3,
   "0  "
   " 0 "
   " 00"
-  "   " };
+  "   " );
 
-static Character small_pipe = { 1,
+static constexpr Character small_pipe = fontMakeGlyph<1, 8>(
   " "
   " "
   "0"
@@ -772,9 +790,9 @@ static Character small_pipe = { 1,
   "0"
   "0"
   "0"
-  " " };
+  " " );
 
-static Character small_rbrace = { 3,
+static constexpr Character small_rbrace = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "00 "
@@ -782,9 +800,9 @@ static Character small_rbrace = { 3,
   "  0"
   " 0 "
   "00 "
-  "   " };
+  "   " );
 
-static Character small_tilde = { 5,
+static constexpr Character small_tilde = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -792,11 +810,11 @@ static Character small_tilde = { 5,
   "0 0 0"
   "   0 "
   "     "
-  "     " };
+  "     " );
 
 /******************************************** Big Font *******************************************/
 
-static Character big_blank = { 5,
+static constexpr Character big_blank = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -804,9 +822,9 @@ static Character big_blank = { 5,
   "     "
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_excl = { 5,
+static constexpr Character big_excl = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   "  0  "
@@ -814,9 +832,9 @@ static Character big_excl = { 5,
   "  0  "
   "     "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_quot = { 5,
+static constexpr Character big_quot = fontMakeGlyph<5, 8>(
   "     "
   " 00  "
   " 00  "
@@ -824,9 +842,9 @@ static Character big_quot = { 5,
   "     "
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_hash = { 5,
+static constexpr Character big_hash = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0 0 "
@@ -834,9 +852,9 @@ static Character big_hash = { 5,
   " 0 0 "
   "00000"
   " 0 0 "
-  "     " };
+  "     " );
 
-static Character big_dollar = { 5,
+static constexpr Character big_dollar = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   " 0000"
@@ -844,9 +862,9 @@ static Character big_dollar = { 5,
   " 000 "
   "  0 0"
   "0000 "
-  "  0  " };
+  "  0  " );
 
-static Character big_perc = { 5,
+static constexpr Character big_perc = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0  0"
@@ -854,9 +872,9 @@ static Character big_perc = { 5,
   "  0  "
   " 0   "
   "0  0 "
-  "     " };
+  "     " );
 
-static Character big_amp = { 5,
+static constexpr Character big_amp = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 00  "
@@ -864,9 +882,9 @@ static Character big_amp = { 5,
   " 00  "
   "0  00"
   " 00 0"
-  "     " };
+  "     " );
 
-static Character big_squot = { 5,
+static constexpr Character big_squot = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   "  0  "
@@ -874,9 +892,9 @@ static Character big_squot = { 5,
   "     "
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_lparen = { 5,
+static constexpr Character big_lparen = fontMakeGlyph<5, 8>(
   "     "
   "  00 "
   " 0   "
@@ -884,9 +902,9 @@ static Character big_lparen = { 5,
   " 0   "
   " 0   "
   "  00 "
-  "     " };
+  "     " );
 
-static Character big_rparen = { 5,
+static constexpr Character big_rparen = fontMakeGlyph<5, 8>(
   "     "
   " 00  "
   "   0 "
@@ -894,9 +912,9 @@ static Character big_rparen = { 5,
   "   0 "
   "   0 "
   " 00  "
-  "     " };
+  "     " );
 
-static Character big_mult = { 5,
+static constexpr Character big_mult = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0 0 0"
@@ -904,9 +922,9 @@ static Character big_mult = { 5,
   "00000"
   " 000 "
   "0 0 0"
-  "     " };
+  "     " );
 
-static Character big_plus = { 5,
+static constexpr Character big_plus = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "  0  "
@@ -914,9 +932,9 @@ static Character big_plus = { 5,
   "00000"
   "  0  "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_comma = { 5,
+static constexpr Character big_comma = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -924,9 +942,9 @@ static Character big_comma = { 5,
   "     "
   "  0  "
   "  0  "
-  " 0   " };
+  " 0   " );
 
-static Character big_minus = { 5,
+static constexpr Character big_minus = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -934,9 +952,9 @@ static Character big_minus = { 5,
   "00000"
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_dot = { 5,
+static constexpr Character big_dot = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -944,9 +962,9 @@ static Character big_dot = { 5,
   "     "
   "     "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_div = { 5,
+static constexpr Character big_div = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "    0"
@@ -954,9 +972,9 @@ static Character big_div = { 5,
   "  0  "
   " 0   "
   "0    "
-  "     " };
+  "     " );
 
-static Character big_0 = { 5,
+static constexpr Character big_0 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -964,9 +982,9 @@ static Character big_0 = { 5,
   "0 0 0"
   "00  0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_1 = { 5,
+static constexpr Character big_1 = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   " 00  "
@@ -974,9 +992,9 @@ static Character big_1 = { 5,
   "  0  "
   "  0  "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_2 = { 5,
+static constexpr Character big_2 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -984,9 +1002,9 @@ static Character big_2 = { 5,
   "  0  "
   " 0   "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_3 = { 5,
+static constexpr Character big_3 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -994,9 +1012,9 @@ static Character big_3 = { 5,
   "    0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_4 = { 5,
+static constexpr Character big_4 = fontMakeGlyph<5, 8>(
   "     "
   "   00"
   "  0 0"
@@ -1004,9 +1022,9 @@ static Character big_4 = { 5,
   "00000"
   "    0"
   "    0"
-  "     " };
+  "     " );
 
-static Character big_5 = { 5,
+static constexpr Character big_5 = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "0    "
@@ -1014,9 +1032,9 @@ static Character big_5 = { 5,
   "    0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_6 = { 5,
+static constexpr Character big_6 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0    "
@@ -1024,9 +1042,9 @@ static Character big_6 = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_7 = { 5,
+static constexpr Character big_7 = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "    0"
@@ -1034,9 +1052,9 @@ static Character big_7 = { 5,
   "  0  "
   " 0   "
   "0    "
-  "     " };
+  "     " );
 
-static Character big_8 = { 5,
+static constexpr Character big_8 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1044,9 +1062,9 @@ static Character big_8 = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_9 = { 5,
+static constexpr Character big_9 = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1054,9 +1072,9 @@ static Character big_9 = { 5,
   " 0000"
   "    0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_colon = { 5,
+static constexpr Character big_colon = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1064,9 +1082,9 @@ static Character big_colon = { 5,
   "     "
   "  0  "
   "     "
-  "     " };
+  "     " );
 
-static Character big_semi = { 5,
+static constexpr Character big_semi = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1074,9 +1092,9 @@ static Character big_semi = { 5,
   "     "
   "  0  "
   "  0  "
-  " 0   " };
+  " 0   " );
 
-static Character big_lt = { 5,
+static constexpr Character big_lt = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "   0 "
@@ -1084,9 +1102,9 @@ static Character big_lt = { 5,
   " 0   "
   "  0  "
   "   0 "
-  "     " };
+  "     " );
 
-static Character big_eq = { 5,
+static constexpr Character big_eq = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1094,9 +1112,9 @@ static Character big_eq = { 5,
   "     "
   "00000"
   "     "
-  "     " };
+  "     " );
 
-static Character big_gt = { 5,
+static constexpr Character big_gt = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0   "
@@ -1104,9 +1122,9 @@ static Character big_gt = { 5,
   "   0 "
   "  0  "
   " 0   "
-  "     " };
+  "     " );
 
-static Character big_quest = { 5,
+static constexpr Character big_quest = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1114,9 +1132,9 @@ static Character big_quest = { 5,
   "  0  "
   "     "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_at = { 5,
+static constexpr Character big_at = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 000 "
@@ -1124,9 +1142,9 @@ static Character big_at = { 5,
   "0  0 "
   "0    "
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_A = { 5,
+static constexpr Character big_A = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1134,9 +1152,9 @@ static Character big_A = { 5,
   "00000"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_B = { 5,
+static constexpr Character big_B = fontMakeGlyph<5, 8>(
   "     "
   "0000 "
   "0   0"
@@ -1144,9 +1162,9 @@ static Character big_B = { 5,
   "0   0"
   "0   0"
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_C = { 5,
+static constexpr Character big_C = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1154,9 +1172,9 @@ static Character big_C = { 5,
   "0    "
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_D = { 5,
+static constexpr Character big_D = fontMakeGlyph<5, 8>(
   "     "
   "0000 "
   "0   0"
@@ -1164,9 +1182,9 @@ static Character big_D = { 5,
   "0   0"
   "0   0"
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_E = { 5,
+static constexpr Character big_E = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "0    "
@@ -1174,9 +1192,9 @@ static Character big_E = { 5,
   "0    "
   "0    "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_F = { 5,
+static constexpr Character big_F = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "0    "
@@ -1184,9 +1202,9 @@ static Character big_F = { 5,
   "0    "
   "0    "
   "0    "
-  "     " };
+  "     " );
 
-static Character big_G = { 5,
+static constexpr Character big_G = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1194,9 +1212,9 @@ static Character big_G = { 5,
   "0 000"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_H = { 5,
+static constexpr Character big_H = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0   0"
@@ -1204,9 +1222,9 @@ static Character big_H = { 5,
   "0   0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_I = { 5,
+static constexpr Character big_I = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "  0  "
@@ -1214,9 +1232,9 @@ static Character big_I = { 5,
   "  0  "
   "  0  "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_J = { 5,
+static constexpr Character big_J = fontMakeGlyph<5, 8>(
   "     "
   "    0"
   "    0"
@@ -1224,9 +1242,9 @@ static Character big_J = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_K = { 5,
+static constexpr Character big_K = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0  0 "
@@ -1234,9 +1252,9 @@ static Character big_K = { 5,
   "0 0  "
   "0  0 "
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_L = { 5,
+static constexpr Character big_L = fontMakeGlyph<5, 8>(
   "     "
   "0    "
   "0    "
@@ -1244,9 +1262,9 @@ static Character big_L = { 5,
   "0    "
   "0    "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_M = { 5,
+static constexpr Character big_M = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "00 00"
@@ -1254,9 +1272,9 @@ static Character big_M = { 5,
   "0   0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_N = { 5,
+static constexpr Character big_N = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "00  0"
@@ -1264,9 +1282,9 @@ static Character big_N = { 5,
   "0  00"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_O = { 5,
+static constexpr Character big_O = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1274,9 +1292,9 @@ static Character big_O = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_P = { 5,
+static constexpr Character big_P = fontMakeGlyph<5, 8>(
   "     "
   "0000 "
   "0   0"
@@ -1284,9 +1302,9 @@ static Character big_P = { 5,
   "0000 "
   "0    "
   "0    "
-  "     " };
+  "     " );
 
-static Character big_Q = { 5,
+static constexpr Character big_Q = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "0   0"
@@ -1294,9 +1312,9 @@ static Character big_Q = { 5,
   "0 0 0"
   "0  0 "
   " 00 0"
-  "     " };
+  "     " );
 
-static Character big_R = { 5,
+static constexpr Character big_R = fontMakeGlyph<5, 8>(
   "     "
   "0000 "
   "0   0"
@@ -1304,9 +1322,9 @@ static Character big_R = { 5,
   "0000 "
   "0  0 "
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_S = { 5,
+static constexpr Character big_S = fontMakeGlyph<5, 8>(
   "     "
   " 0000"
   "0    "
@@ -1314,9 +1332,9 @@ static Character big_S = { 5,
   "    0"
   "    0"
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_T = { 5,
+static constexpr Character big_T = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "  0  "
@@ -1324,9 +1342,9 @@ static Character big_T = { 5,
   "  0  "
   "  0  "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_U = { 5,
+static constexpr Character big_U = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0   0"
@@ -1334,9 +1352,9 @@ static Character big_U = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_V = { 5,
+static constexpr Character big_V = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0   0"
@@ -1344,9 +1362,9 @@ static Character big_V = { 5,
   "0   0"
   " 0 0 "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_W = { 5,
+static constexpr Character big_W = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0   0"
@@ -1354,9 +1372,9 @@ static Character big_W = { 5,
   "0 0 0"
   "0 0 0"
   " 0 0 "
-  "     " };
+  "     " );
 
-static Character big_X = { 5,
+static constexpr Character big_X = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   " 0 0 "
@@ -1364,9 +1382,9 @@ static Character big_X = { 5,
   "  0  "
   " 0 0 "
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_Y = { 5,
+static constexpr Character big_Y = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   " 0 0 "
@@ -1374,9 +1392,9 @@ static Character big_Y = { 5,
   "  0  "
   "  0  "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_Z = { 5,
+static constexpr Character big_Z = fontMakeGlyph<5, 8>(
   "     "
   "00000"
   "   0 "
@@ -1384,9 +1402,9 @@ static Character big_Z = { 5,
   " 0   "
   "0    "
   "00000"
-  "     " };
+  "     " );
 
-static Character big_lsqbrack = { 5,
+static constexpr Character big_lsqbrack = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   " 0   "
@@ -1394,9 +1412,9 @@ static Character big_lsqbrack = { 5,
   " 0   "
   " 0   "
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_backslash = { 5,
+static constexpr Character big_backslash = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "0    "
@@ -1404,9 +1422,9 @@ static Character big_backslash = { 5,
   "  0  "
   "   0 "
   "    0"
-  "     " };
+  "     " );
 
-static Character big_rsqbrack =  { 5,
+static constexpr Character big_rsqbrack = fontMakeGlyph<5, 8>(
   "     "
   " 000 "
   "   0 "
@@ -1414,9 +1432,9 @@ static Character big_rsqbrack =  { 5,
   "   0 "
   "   0 "
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_pow = { 5,
+static constexpr Character big_pow = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   " 0 0 "
@@ -1424,9 +1442,9 @@ static Character big_pow = { 5,
   "     "
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_under = { 5,
+static constexpr Character big_under = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1434,9 +1452,9 @@ static Character big_under = { 5,
   "     "
   "     "
   "     "
-  "00000" };
+  "00000" );
 
-static Character big_backtick = { 5,
+static constexpr Character big_backtick = fontMakeGlyph<5, 8>(
   "     "
   " 0   "
   "  0  "
@@ -1444,9 +1462,9 @@ static Character big_backtick = { 5,
   "     "
   "     "
   "     "
-  "     " };
+  "     " );
 
-static Character big_a = { 5,
+static constexpr Character big_a = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1454,9 +1472,9 @@ static Character big_a = { 5,
   "0  0 "
   "0  0 "
   " 0000"
-  "     " };
+  "     " );
 
-static Character big_b = { 5,
+static constexpr Character big_b = fontMakeGlyph<5, 8>(
   "     "
   "0    "
   "0    "
@@ -1464,9 +1482,9 @@ static Character big_b = { 5,
   "0   0"
   "0   0"
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_c = { 5,
+static constexpr Character big_c = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1474,9 +1492,9 @@ static Character big_c = { 5,
   "0    "
   "0    "
   " 0000"
-  "     " };
+  "     " );
 
-static Character big_d = { 5,
+static constexpr Character big_d = fontMakeGlyph<5, 8>(
   "     "
   "    0"
   "    0"
@@ -1484,9 +1502,9 @@ static Character big_d = { 5,
   "0   0"
   "0   0"
   " 0000"
-  "     " };
+  "     " );
 
-static Character big_e = { 5,
+static constexpr Character big_e = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1494,9 +1512,9 @@ static Character big_e = { 5,
   "00000"
   "0    "
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_f = { 5,
+static constexpr Character big_f = fontMakeGlyph<5, 8>(
   "     "
   "  00 "
   " 0  0"
@@ -1504,9 +1522,9 @@ static Character big_f = { 5,
   "0000 "
   " 0   "
   " 0   "
-  "     " };
+  "     " );
 
-static Character big_g = { 5,
+static constexpr Character big_g = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 0000"
@@ -1514,9 +1532,9 @@ static Character big_g = { 5,
   "0   0"
   " 0000"
   "    0"
-  " 000 " };
+  " 000 " );
 
-static Character big_h = { 5,
+static constexpr Character big_h = fontMakeGlyph<5, 8>(
   "     "
   "0    "
   "0    "
@@ -1524,9 +1542,9 @@ static Character big_h = { 5,
   "0   0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_i = { 5,
+static constexpr Character big_i = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   "     "
@@ -1534,9 +1552,9 @@ static Character big_i = { 5,
   "  0  "
   "  0  "
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_j = { 5,
+static constexpr Character big_j = fontMakeGlyph<5, 8>(
   "     "
   "   0 "
   "     "
@@ -1544,9 +1562,9 @@ static Character big_j = { 5,
   "   0 "
   "   0 "
   "0  0 "
-  " 00  " };
+  " 00  " );
 
-static Character big_k = { 5,
+static constexpr Character big_k = fontMakeGlyph<5, 8>(
   "     "
   "0    "
   "0    "
@@ -1554,9 +1572,9 @@ static Character big_k = { 5,
   "00   "
   "0 0  "
   "0  0 "
-  "     " };
+  "     " );
 
-static Character big_l = { 5,
+static constexpr Character big_l = fontMakeGlyph<5, 8>(
   "     "
   "00   "
   " 0   "
@@ -1564,9 +1582,9 @@ static Character big_l = { 5,
   " 0   "
   " 0   "
   "  000"
-  "     " };
+  "     " );
 
-static Character big_m = { 5,
+static constexpr Character big_m = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1574,9 +1592,9 @@ static Character big_m = { 5,
   "0 0 0"
   "0 0 0"
   "0 0 0"
-  "     " };
+  "     " );
 
-static Character big_n = { 5,
+static constexpr Character big_n = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1584,9 +1602,9 @@ static Character big_n = { 5,
   "0   0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character big_o = { 5,
+static constexpr Character big_o = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1594,9 +1612,9 @@ static Character big_o = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_p = { 5,
+static constexpr Character big_p = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1604,9 +1622,9 @@ static Character big_p = { 5,
   "0   0"
   "0   0"
   "0000 "
-  "0    " };
+  "0    " );
 
-static Character big_q = { 5,
+static constexpr Character big_q = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1614,9 +1632,9 @@ static Character big_q = { 5,
   "0   0"
   "0   0"
   " 0000"
-  "    0" };
+  "    0" );
 
-static Character big_r = { 5,
+static constexpr Character big_r = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1624,9 +1642,9 @@ static Character big_r = { 5,
   "0   0"
   "0    "
   "0    "
-  "     " };
+  "     " );
 
-static Character big_s = { 5,
+static constexpr Character big_s = fontMakeGlyph<5, 8>(
   "     "
   "     "
   " 000 "
@@ -1634,9 +1652,9 @@ static Character big_s = { 5,
   " 000 "
   "    0"
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_t = { 5,
+static constexpr Character big_t = fontMakeGlyph<5, 8>(
   "     "
   " 0   "
   " 0   "
@@ -1644,9 +1662,9 @@ static Character big_t = { 5,
   " 0   "
   " 0  0"
   "  00 "
-  "     " };
+  "     " );
 
-static Character big_u = { 5,
+static constexpr Character big_u = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1654,9 +1672,9 @@ static Character big_u = { 5,
   "0   0"
   "0   0"
   " 000 "
-  "     " };
+  "     " );
 
-static Character big_v = { 5,
+static constexpr Character big_v = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1664,9 +1682,9 @@ static Character big_v = { 5,
   "0   0"
   " 0 0 "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_w = { 5,
+static constexpr Character big_w = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1674,9 +1692,9 @@ static Character big_w = { 5,
   "0 0 0"
   "0 0 0"
   " 0 0 "
-  "     " };
+  "     " );
 
-static Character big_x = { 5,
+static constexpr Character big_x = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1684,18 +1702,19 @@ static Character big_x = { 5,
   " 00  "
   " 00  "
   "0  0 "
-  "     " };
+  "     " );
 
-static Character big_y = { 5,
+static constexpr Character big_y = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
   "0   0"
   " 0 0 "
   "  0  "
-  " 0   " };
+  " 0   "
+  "     " );
 
-static Character big_z = { 5,
+static constexpr Character big_z = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1703,9 +1722,9 @@ static Character big_z = { 5,
   "  0  "
   " 0   "
   "0000 "
-  "     " };
+  "     " );
 
-static Character big_lbrace = { 5,
+static constexpr Character big_lbrace = fontMakeGlyph<5, 8>(
   "   00"
   "  0  "
   "  0  "
@@ -1713,9 +1732,9 @@ static Character big_lbrace = { 5,
   "  0  "
   "  0  "
   "   00"
-  "     " };
+  "     " );
 
-static Character big_pipe = { 5,
+static constexpr Character big_pipe = fontMakeGlyph<5, 8>(
   "     "
   "  0  "
   "  0  "
@@ -1723,9 +1742,9 @@ static Character big_pipe = { 5,
   "  0  "
   "  0  "
   "  0  "
-  "     " };
+  "     " );
 
-static Character big_rbrace = { 5,
+static constexpr Character big_rbrace = fontMakeGlyph<5, 8>(
   "00   "
   "  0  "
   "  0  "
@@ -1733,9 +1752,9 @@ static Character big_rbrace = { 5,
   "  0  "
   "  0  "
   "00   "
-  "     " };
+  "     " );
 
-static Character big_tilde = { 5,
+static constexpr Character big_tilde = fontMakeGlyph<5, 8>(
   "     "
   "     "
   "     "
@@ -1743,11 +1762,11 @@ static Character big_tilde = { 5,
   "0 0 0"
   "   0 "
   "     "
-  "     " };
+  "     " );
 
 /***************************************** Condensed Font ****************************************/
 
-static Character cond_blank = { 3,
+static constexpr Character cond_blank = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -1755,9 +1774,9 @@ static Character cond_blank = { 3,
   "   "
   "   "
   "   "
-  "   " };
+  "   " );
 
-static Character cond_plus = { 3,
+static constexpr Character cond_plus = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -1765,9 +1784,9 @@ static Character cond_plus = { 3,
   "000"
   " 0 "
   "   "
-  "   " };
+  "   " );
 
-static Character cond_minus = { 2,
+static constexpr Character cond_minus = fontMakeGlyph<2, 8>(
   "  "
   "  "
   "  "
@@ -1775,9 +1794,9 @@ static Character cond_minus = { 2,
   "00"
   "  "
   "  "
-  "  " };
+  "  " );
 
-static Character cond_dot = { 1,
+static constexpr Character cond_dot = fontMakeGlyph<1, 8>(
   " "
   " "
   " "
@@ -1785,9 +1804,9 @@ static Character cond_dot = { 1,
   " "
   " "
   "0"
-  " " };
+  " " );
 
-static Character cond_div = { 3,
+static constexpr Character cond_div = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "   "
@@ -1795,9 +1814,9 @@ static Character cond_div = { 3,
   " 0 "
   "0  "
   "   "
-  "   " };
+  "   " );
 
-static Character cond_0 = { 3,
+static constexpr Character cond_0 = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -1805,9 +1824,9 @@ static Character cond_0 = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_1 = { 2,
+static constexpr Character cond_1 = fontMakeGlyph<2, 8>(
   "  "
   " 0"
   "00"
@@ -1815,9 +1834,9 @@ static Character cond_1 = { 2,
   " 0"
   " 0"
   " 0"
-  "  " };
+  "  " );
 
-static Character cond_2 = { 3,
+static constexpr Character cond_2 = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -1825,9 +1844,9 @@ static Character cond_2 = { 3,
   " 0 "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character cond_3 = { 3,
+static constexpr Character cond_3 = fontMakeGlyph<3, 8>(
   "   "
   "00 "
   "  0"
@@ -1835,9 +1854,9 @@ static Character cond_3 = { 3,
   "  0"
   "  0"
   "00 "
-  "    " };
+  "   " );
 
-static Character cond_4 = { 3,
+static constexpr Character cond_4 = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -1845,9 +1864,9 @@ static Character cond_4 = { 3,
   "  0"
   "  0"
   "  0"
-  "   " };
+  "   " );
 
-static Character cond_5 = { 3,
+static constexpr Character cond_5 = fontMakeGlyph<3, 8>(
   "   "
   "000"
   "0  "
@@ -1855,9 +1874,9 @@ static Character cond_5 = { 3,
   "  0"
   "0 0"
   " 0 "
-  "     " };
+  "   " );
 
-static Character cond_6 = { 3,
+static constexpr Character cond_6 = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0  "
@@ -1865,9 +1884,9 @@ static Character cond_6 = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_7 = { 3,
+static constexpr Character cond_7 = fontMakeGlyph<3, 8>(
   "   "
   "000"
   "  0"
@@ -1875,9 +1894,9 @@ static Character cond_7 = { 3,
   " 0 "
   "0  "
   "0  "
-  "   " };
+  "   " );
 
-static Character cond_8 = { 3,
+static constexpr Character cond_8 = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -1885,9 +1904,9 @@ static Character cond_8 = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_9 = { 3,
+static constexpr Character cond_9 = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -1895,9 +1914,9 @@ static Character cond_9 = { 3,
   " 00"
   "  0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_A = { 3,
+static constexpr Character cond_A = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -1905,9 +1924,9 @@ static Character cond_A = { 3,
   "0 0"
   "0 0"
   "0 0"
-  "   " };
+  "   " );
 
-static Character cond_B = { 3,
+static constexpr Character cond_B = fontMakeGlyph<3, 8>(
   "   "
   "00 "
   "0 0"
@@ -1915,9 +1934,9 @@ static Character cond_B = { 3,
   "0 0"
   "0 0"
   "00 "
-  "   " };
+  "   " );
 
-static Character cond_C = { 3,
+static constexpr Character cond_C = fontMakeGlyph<3, 8>(
   "   "
   " 00"
   "0  "
@@ -1925,9 +1944,9 @@ static Character cond_C = { 3,
   "0  "
   "0  "
   " 00"
-  "   " };
+  "   " );
 
-static Character cond_D = { 3,
+static constexpr Character cond_D = fontMakeGlyph<3, 8>(
   "   "
   "00 "
   "0 0"
@@ -1935,9 +1954,9 @@ static Character cond_D = { 3,
   "0 0"
   "0 0"
   "00 "
-  "   " };
+  "   " );
 
-static Character cond_E = { 3,
+static constexpr Character cond_E = fontMakeGlyph<3, 8>(
   "   "
   "000"
   "0  "
@@ -1945,9 +1964,9 @@ static Character cond_E = { 3,
   "0  "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character cond_F = { 3,
+static constexpr Character cond_F = fontMakeGlyph<3, 8>(
   "   "
   "000"
   "0  "
@@ -1955,9 +1974,9 @@ static Character cond_F = { 3,
   "0  "
   "0  "
   "0  "
-  "   " };
+  "   " );
 
-static Character cond_G = { 4,
+static constexpr Character cond_G = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -1965,9 +1984,9 @@ static Character cond_G = { 4,
   "0 00"
   "0  0"
   " 00 "
-  "    " };
+  "    " );
 
-static Character cond_H = { 3,
+static constexpr Character cond_H = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -1975,9 +1994,9 @@ static Character cond_H = { 3,
   "0 0"
   "0 0"
   "0 0"
-  "   " };
+  "   " );
 
-static Character cond_I = { 3,
+static constexpr Character cond_I = fontMakeGlyph<3, 8>(
   "   "
   "000"
   " 0 "
@@ -1985,9 +2004,9 @@ static Character cond_I = { 3,
   " 0 "
   " 0 "
   "000"
-  "   " };
+  "   " );
 
-static Character cond_J = { 3,
+static constexpr Character cond_J = fontMakeGlyph<3, 8>(
   "   "
   "  0"
   "  0"
@@ -1995,9 +2014,9 @@ static Character cond_J = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_K = { 4,
+static constexpr Character cond_K = fontMakeGlyph<4, 8>(
   "    "
   "0  0"
   "0 0 "
@@ -2005,10 +2024,10 @@ static Character cond_K = { 4,
   "00  "
   "0 0 "
   "0  0"
-  "    " };
+  "    " );
 
 
-static Character cond_L = { 3,
+static constexpr Character cond_L = fontMakeGlyph<3, 8>(
   "   "
   "0  "
   "0  "
@@ -2016,9 +2035,9 @@ static Character cond_L = { 3,
   "0  "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character cond_M = { 5,
+static constexpr Character cond_M = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "00 00"
@@ -2026,9 +2045,9 @@ static Character cond_M = { 5,
   "0   0"
   "0   0"
   "0   0"
-  "     " };
+  "     " );
 
-static Character cond_N = { 4,
+static constexpr Character cond_N = fontMakeGlyph<4, 8>(
   "    "
   "0  0"
   "00 0"
@@ -2036,9 +2055,9 @@ static Character cond_N = { 4,
   "0  0"
   "0  0"
   "0  0"
-  "    " };
+  "    " );
 
-static Character cond_O = { 3,
+static constexpr Character cond_O = fontMakeGlyph<3, 8>(
   "   "
   " 0 "
   "0 0"
@@ -2046,9 +2065,9 @@ static Character cond_O = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_P = { 3,
+static constexpr Character cond_P = fontMakeGlyph<3, 8>(
   "   "
   "00 "
   "0 0"
@@ -2056,9 +2075,9 @@ static Character cond_P = { 3,
   "00 "
   "0  "
   "0  "
-  "   " };
+  "   " );
 
-static Character cond_Q = { 4,
+static constexpr Character cond_Q = fontMakeGlyph<4, 8>(
   "    "
   " 00 "
   "0  0"
@@ -2066,9 +2085,9 @@ static Character cond_Q = { 4,
   "0  0"
   "0 0 "
   " 0 0"
-  "    " };
+  "    " );
 
-static Character cond_R = { 3,
+static constexpr Character cond_R = fontMakeGlyph<3, 8>(
   "   "
   "00 "
   "0 0"
@@ -2076,9 +2095,9 @@ static Character cond_R = { 3,
   "00 "
   "00 "
   "0 0"
-  "   " };
+  "   " );
 
-static Character cond_S = { 3,
+static constexpr Character cond_S = fontMakeGlyph<3, 8>(
   "   "
   " 00"
   "0  "
@@ -2086,9 +2105,9 @@ static Character cond_S = { 3,
   "  0"
   "  0"
   "00 "
-  "   " };
+  "   " );
 
-static Character cond_T = { 3,
+static constexpr Character cond_T = fontMakeGlyph<3, 8>(
   "   "
   "000"
   " 0 "
@@ -2096,9 +2115,9 @@ static Character cond_T = { 3,
   " 0 "
   " 0 "
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_U = { 3,
+static constexpr Character cond_U = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -2106,9 +2125,9 @@ static Character cond_U = { 3,
   "0 0"
   "0 0"
   "000"
-  "   " };
+  "   " );
 
-static Character cond_V = { 3,
+static constexpr Character cond_V = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -2116,9 +2135,9 @@ static Character cond_V = { 3,
   "0 0"
   "0 0"
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_W = { 5,
+static constexpr Character cond_W = fontMakeGlyph<5, 8>(
   "     "
   "0   0"
   "0   0"
@@ -2126,9 +2145,9 @@ static Character cond_W = { 5,
   "0 0 0"
   "0 0 0"
   " 0 0 "
-  "     " };
+  "     " );
 
-static Character cond_X = { 3,
+static constexpr Character cond_X = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -2136,9 +2155,9 @@ static Character cond_X = { 3,
   " 0 "
   "0 0"
   "0 0"
-  "   " };
+  "   " );
 
-static Character cond_Y = { 3,
+static constexpr Character cond_Y = fontMakeGlyph<3, 8>(
   "   "
   "0 0"
   "0 0"
@@ -2146,9 +2165,9 @@ static Character cond_Y = { 3,
   " 0 "
   " 0 "
   " 0 "
-  "   " };
+  "   " );
 
-static Character cond_Z = { 3,
+static constexpr Character cond_Z = fontMakeGlyph<3, 8>(
   "   "
   "000"
   "  0"
@@ -2156,9 +2175,9 @@ static Character cond_Z = { 3,
   "0  "
   "0  "
   "000"
-  "   " };
+  "   " );
 
-static Character cond_b = { 3,
+static constexpr Character cond_b = fontMakeGlyph<3, 8>(
   "   "
   "   "
   "0  "
@@ -2166,45 +2185,45 @@ static Character cond_b = { 3,
   "00 "
   "0 0"
   "00 "
-  "   " };
+  "   " );
 
 struct Font {
   byte height;
   const char* chars;
-  Character** data;
+  const Character* data;
 };
 
-Character* tinyChars[] = {
-  &tiny_blank, &tiny_0, &tiny_1, &tiny_2, &tiny_3, &tiny_4, &tiny_5, &tiny_6, &tiny_7, &tiny_8, &tiny_9
+const Character tinyChars[] = {
+  tiny_blank, tiny_0, tiny_1, tiny_2, tiny_3, tiny_4, tiny_5, tiny_6, tiny_7, tiny_8, tiny_9
 };
 struct Font tinyFont = { 4, " 0123456789", tinyChars };
 
-Character* smallChars[] = {
-  &small_blank, &small_excl, &small_quot, &small_hash, &small_dollar, &small_perc, &small_amp, &small_squot, &small_lparen, &small_rparen, &small_mult, &small_plus, &small_comma, &small_minus, &small_dot, &small_div,
-  &small_0, &small_1, &small_2, &small_3, &small_4, &small_5, &small_6, &small_7, &small_8, &small_9,
-  &small_colon, &small_semi, &small_lt, &small_eq, &small_gt, &small_quest, &small_at,
-  &small_A, &small_B, &small_C, &small_D, &small_E, &small_F, &small_G, &small_H, &small_I, &small_J, &small_K, &small_L, &small_M, &small_N, &small_O, &small_P, &small_Q, &small_R, &small_S, &small_T, &small_U, &small_V, &small_W, &small_X, &small_Y, &small_Z,
-  &small_t,
-  &small_lsqbrack, &small_backslash, &small_rsqbrack, &small_pow, &small_under, &small_backtick,
-  &small_lbrace, &small_pipe, &small_rbrace, &small_tilde
+const Character smallChars[] = {
+  small_blank, small_excl, small_quot, small_hash, small_dollar, small_perc, small_amp, small_squot, small_lparen, small_rparen, small_mult, small_plus, small_comma, small_minus, small_dot, small_div,
+  small_0, small_1, small_2, small_3, small_4, small_5, small_6, small_7, small_8, small_9,
+  small_colon, small_semi, small_lt, small_eq, small_gt, small_quest, small_at,
+  small_A, small_B, small_C, small_D, small_E, small_F, small_G, small_H, small_I, small_J, small_K, small_L, small_M, small_N, small_O, small_P, small_Q, small_R, small_S, small_T, small_U, small_V, small_W, small_X, small_Y, small_Z,
+  small_t,
+  small_lsqbrack, small_backslash, small_rsqbrack, small_pow, small_under, small_backtick,
+  small_lbrace, small_pipe, small_rbrace, small_tilde
 };
 struct Font smallFont = { 8, " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZt[\\]^_`{|}~", smallChars };
 
-Character* bigChars[] = {
-  &big_blank, &big_excl, &big_quot, &big_hash, &big_dollar, &big_perc, &big_amp, &big_squot, &big_lparen, &big_rparen, &big_mult, &big_plus, &big_comma, &big_minus, &big_dot, &big_div,
-  &big_0, &big_1, &big_2, &big_3, &big_4, &big_5, &big_6, &big_7, &big_8, &big_9,
-  &big_colon, &big_semi, &big_lt, &big_eq, &big_gt, &big_quest, &big_at,
-  &big_A, &big_B, &big_C, &big_D, &big_E, &big_F, &big_G, &big_H, &big_I, &big_J, &big_K, &big_L, &big_M, &big_N, &big_O, &big_P, &big_Q, &big_R, &big_S, &big_T, &big_U, &big_V, &big_W, &big_X, &big_Y, &big_Z,
-  &big_lsqbrack, &big_backslash, &big_rsqbrack, &big_pow, &big_under, &big_backtick,
-  &big_a, &big_b, &big_c, &big_d, &big_e, &big_f, &big_g, &big_h, &big_i, &big_j, &big_k, &big_l, &big_m, &big_n, &big_o, &big_p, &big_q, &big_r, &big_s, &big_t, &big_u, &big_v, &big_w, &big_x, &big_y, &big_z,
-  &big_lbrace, &big_pipe, &big_rbrace, &big_tilde
+const Character bigChars[] = {
+  big_blank, big_excl, big_quot, big_hash, big_dollar, big_perc, big_amp, big_squot, big_lparen, big_rparen, big_mult, big_plus, big_comma, big_minus, big_dot, big_div,
+  big_0, big_1, big_2, big_3, big_4, big_5, big_6, big_7, big_8, big_9,
+  big_colon, big_semi, big_lt, big_eq, big_gt, big_quest, big_at,
+  big_A, big_B, big_C, big_D, big_E, big_F, big_G, big_H, big_I, big_J, big_K, big_L, big_M, big_N, big_O, big_P, big_Q, big_R, big_S, big_T, big_U, big_V, big_W, big_X, big_Y, big_Z,
+  big_lsqbrack, big_backslash, big_rsqbrack, big_pow, big_under, big_backtick,
+  big_a, big_b, big_c, big_d, big_e, big_f, big_g, big_h, big_i, big_j, big_k, big_l, big_m, big_n, big_o, big_p, big_q, big_r, big_s, big_t, big_u, big_v, big_w, big_x, big_y, big_z,
+  big_lbrace, big_pipe, big_rbrace, big_tilde
 };
 struct Font bigFont = { 8, " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~", bigChars };
 
-Character* condChars[] = {
-  &cond_blank, &cond_plus, &cond_minus, &cond_dot, &cond_div, &cond_0, &cond_1, &cond_2, &cond_3, &cond_4, &cond_5, &cond_6, &cond_7, &cond_8, &cond_9,
-  &cond_A, &cond_B, &cond_C, &cond_D, &cond_E, &cond_F, &cond_G, &cond_H, &cond_I, &cond_J, &cond_K, &cond_L, &cond_M, &cond_N, &cond_O, &cond_P, &cond_Q, &cond_R, &cond_S, &cond_T, &cond_U, &cond_V, &cond_W, &cond_X, &cond_Y, &cond_Z,
-  &cond_b
+const Character condChars[] = {
+  cond_blank, cond_plus, cond_minus, cond_dot, cond_div, cond_0, cond_1, cond_2, cond_3, cond_4, cond_5, cond_6, cond_7, cond_8, cond_9,
+  cond_A, cond_B, cond_C, cond_D, cond_E, cond_F, cond_G, cond_H, cond_I, cond_J, cond_K, cond_L, cond_M, cond_N, cond_O, cond_P, cond_Q, cond_R, cond_S, cond_T, cond_U, cond_V, cond_W, cond_X, cond_Y, cond_Z,
+  cond_b
 };
 struct Font condFont = { 8, " +-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZb", condChars };
 
@@ -2215,7 +2234,7 @@ unsigned font_width_string(const char* str, struct Font* font) {
   while ((c=*str++) != 0) {
     const char* p = strchr(font->chars,c);
     if (p) {
-      width += (font->data[p - font->chars]->width + 1);
+      width += (font->data[p - font->chars].width + 1);
     }
   }
 
@@ -2233,8 +2252,8 @@ void font_draw_string(int col, int row, const char* str, byte color, struct Font
     const char* p = strchr(font->chars, c);
     if (p) {
       int i = p - font->chars;                        // offset into font_chars gives character index
-      font_draw_char(col, row, font->data[i]->data, color, font->data[i]->width, font->height, erase, reversed);
-      col += (font->data[i]->width + 1);
+      font_draw_char(col, row, font->data[i].rows, color, font->data[i].width, font->height, erase, reversed);
+      col += (font->data[i].width + 1);
       if (erase) {
         font_draw_blank_column(col, row, font->height, seperationColor);     // 1 blank pixel between characters
       }
@@ -2322,14 +2341,14 @@ void adaptfont_draw_string(int col, int row, const char* str, byte color, boolea
 }
 
 // Draw a single character at col,row
-void font_draw_char(int col, int row, const char* fontdata, byte color, byte width, byte height, boolean erase, boolean reversed) {
+void font_draw_char(int col, int row, const byte* fontdata, byte color, byte width, byte height, boolean erase, boolean reversed) {
   font_draw_char(col, row, fontdata, color, width, height, erase, reversed, LED_LAYER_MAIN);
 }
 
-void font_draw_char(int col, int row, const char* fontdata, byte color, byte width, byte height, boolean erase, boolean reversed, byte layer) {
+void font_draw_char(int col, int row, const byte* fontdata, byte color, byte width, byte height, boolean erase, boolean reversed, byte layer) {
   for (byte r = 0; r < height; ++r) {
     for (byte c = 0; c < width; ++c) {
-      char thechar = *fontdata++;
+      boolean lit = (fontdata[r] & (1u << c)) != 0;
 
       int destcol;
       int destrow;
@@ -2346,8 +2365,8 @@ void font_draw_char(int col, int row, const char* fontdata, byte color, byte wid
       if (destcol < 1 || destcol >= NUMCOLS || destrow < 0 || destrow > 7) {
         continue;
       }
-      if (erase || thechar != ' ') {
-        setLed(destcol, destrow, (thechar != ' ' ? color : 0), cellOn, layer);
+      if (erase || lit) {
+        setLed(destcol, destrow, (lit ? color : 0), cellOn, layer);
       }
     }
   }

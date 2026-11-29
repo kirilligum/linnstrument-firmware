@@ -1,0 +1,6 @@
+stage,lattice_enabled,remaining,events
+preview,false,6,on:60:3
+stopped_pulses,false,2,none
+first_running_pulse,true,1,none
+paused_pulses,false,0,off:60:3
+second_running_pulse,true,0,none

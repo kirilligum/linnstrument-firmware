@@ -1,0 +1,5 @@
+step,state,active,stop,start_method,send_continue,actions
+k2_down,pausing,true,true,continue,true,midi_stop
+k3_before_boundary,playing,true,false,continue,true,none
+k2_again,pausing,true,true,continue,true,midi_stop
+k3_after_boundary,paused,false,false,continue,true,clock_start

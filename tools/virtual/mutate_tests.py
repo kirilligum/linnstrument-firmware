@@ -61,6 +61,7 @@ M = [
  ('Firmware/FirmwareInstance.inc', '    int x = first + (col - 1) * width + (int)((fraction - 0.5f) * width);', '    int x = first + (col - 1) * width + (int)(fraction * width);', 'glides_from_one_note'),
  ('Engine.cpp', '    if (!t.ownPressure && t.targetZ > 0 && t.releaseIn == 0) t.targetZ = rawZ;', '', 'already_held'),
  ('Firmware/FirmwareInstance.inc', '  bool showingSettings() override { return displayMode != displayNormal; }', '  bool showingSettings() override { return false; }', 'settings_screen'),
+ ('Firmware/FirmwareInstance.inc', '    dsResetSimulationState();\n', '', 'ds_stock_surface_reopens_after_a_model_switch'),
  ('Surface.cpp', '  return model == 128 ? plate128 : plate200;', '  return plate200;', 'nameplate_is_the_panels'),
  ('Surface.cpp', '  return model == 128 ? alone128 : alone200;', '  return alone200;', 'nameplate_is_the_panels'),
  ('Surface.cpp', '  return model == 128 ? alone128 : alone200;', '  return nameplate(model);', 'nameplate_is_the_panels'),

@@ -1,0 +1,5 @@
+playback,cue,next,position,selected,stopped
+loop,2,1,1,1,false
+once,0,0,0,nil,true
+once,2,0,0,nil,false
+once,1,0,1,1,false

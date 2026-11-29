@@ -1,0 +1,151 @@
+index,category,subcategory
+1,Song,Mood
+2,Song,Mood
+3,Song,Mood
+4,Song,Config
+5,Song,Config
+6,Song,Config
+7,Song,Config
+8,Song,Config
+9,Song,Config
+10,Song,Arranger
+11,Song,Generator
+12,Song,Generator
+13,Song,Generator
+14,Song,Generator
+15,Song,Generator
+16,Chord,Pattern
+17,Chord,Pattern
+18,Chord,Config
+19,Chord,Config
+20,Chord,Config
+21,Chord,Notes
+22,Chord,Notes
+23,Chord,Notes
+24,Chord,Notes
+25,Chord,Notes
+26,Chord,Notes
+27,Chord,Notes
+28,Chord,Notes
+29,Chord,Strum
+30,Chord,Strum
+31,Chord,Strum
+32,Seq 1,Config
+33,Seq 1,Config
+34,Seq 1,Config
+35,Seq 1,Config
+36,Seq 1,Config
+37,Seq 1,Config
+38,Seq 1,Config
+39,Seq 1,Config
+40,Seq 1,Pattern
+41,Seq 1,Pattern
+42,Seq 1,Pattern
+43,Seq 1,Pattern
+44,Seq 1,Pattern
+45,Seq 1,Pattern
+46,Seq 1,Pattern
+47,Seq 1,Pattern
+48,Seq 1,Pattern
+49,Seq 1,Pattern
+50,Seq 1,Notes
+51,Seq 1,Notes
+52,Seq 1,Notes
+53,Seq 1,Notes
+54,Seq 1,Notes
+55,Seq 1,Notes
+56,Seq 1,Notes
+57,Seq 2,Config
+58,Seq 2,Config
+59,Seq 2,Config
+60,Seq 2,Config
+61,Seq 2,Config
+62,Seq 2,Config
+63,Seq 2,Config
+64,Seq 2,Config
+65,Seq 2,Pattern
+66,Seq 2,Pattern
+67,Seq 2,Pattern
+68,Seq 2,Pattern
+69,Seq 2,Pattern
+70,Seq 2,Pattern
+71,Seq 2,Pattern
+72,Seq 2,Pattern
+73,Seq 2,Pattern
+74,Seq 2,Pattern
+75,Seq 2,Notes
+76,Seq 2,Notes
+77,Seq 2,Notes
+78,Seq 2,Notes
+79,Seq 2,Notes
+80,Seq 2,Notes
+81,Seq 2,Notes
+82,Seq 3,Config
+83,Seq 3,Config
+84,Seq 3,Config
+85,Seq 3,Config
+86,Seq 3,Config
+87,Seq 3,Config
+88,Seq 3,Config
+89,Seq 3,Config
+90,Seq 3,Pattern
+91,Seq 3,Pattern
+92,Seq 3,Pattern
+93,Seq 3,Pattern
+94,Seq 3,Pattern
+95,Seq 3,Pattern
+96,Seq 3,Pattern
+97,Seq 3,Pattern
+98,Seq 3,Pattern
+99,Seq 3,Pattern
+100,Seq 3,Notes
+101,Seq 3,Notes
+102,Seq 3,Notes
+103,Seq 3,Notes
+104,Seq 3,Notes
+105,Seq 3,Notes
+106,Seq 3,Notes
+107,MIDI in,Config
+108,MIDI in,Config
+109,MIDI in,Config
+110,MIDI in,Notes
+111,MIDI in,Notes
+112,MIDI in,Notes
+113,MIDI in,Notes
+114,CV in,Config
+115,CV in,Config
+116,CV in,Config
+117,CV in,Config
+118,CV in,Notes
+119,CV in,Notes
+120,CV in,Notes
+121,CV in,Notes
+122,CV in,Notes
+123,Crow events,Out 1
+124,Crow events,Out 1
+125,Crow events,Out 1
+126,Crow events,Out 1
+127,Crow events,Out 1
+128,Crow events,Out 1
+129,Crow events,Out 1
+130,Crow events,Out 2
+131,Crow events,Out 2
+132,Crow events,Out 2
+133,Crow events,Out 2
+134,Crow events,Out 2
+135,Crow events,Out 2
+136,Crow events,Out 2
+137,Crow events,Out 3
+138,Crow events,Out 3
+139,Crow events,Out 3
+140,Crow events,Out 3
+141,Crow events,Out 3
+142,Crow events,Out 3
+143,Crow events,Out 3
+144,Crow events,Out 4
+145,Crow events,Out 4
+146,Crow events,Out 4
+147,Crow events,Out 4
+148,Crow events,Out 4
+149,Crow events,Out 4
+150,Crow events,Out 4

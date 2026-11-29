@@ -821,6 +821,63 @@ void a_fresh_flash_starts_with_the_settings_given_and_a_saved_one_without() {
   for (auto& m : e.takeMidiOut()) CHECK(!(m.size() == 3 && (m[0] & 0xf0) == 0xb0 && (m[1] == 100 || m[1] == 101)));
 }
 
+void ds_stock_surface_reopens_after_a_model_switch() {
+  auto& e = engine();
+  constexpr int green = 3, cyan = 4, white = 8;
+  auto tap = [&](int column, int row) {
+    e.press(column, row, 0.5f, 0.5f);
+    std::this_thread::sleep_for(std::chrono::milliseconds(70));
+    e.release(column, row);
+    std::this_thread::sleep_for(std::chrono::milliseconds(90));
+  };
+  auto selector = [&] {
+    return e.firmware().showingSettings() && e.firmware().led(14, 3).color == cyan;
+  };
+
+  e.start(200);
+  tap(0, 7);
+  const bool available = waitFor(selector);
+  CHECK(available);
+  if (available) {
+    tap(14, 3);
+    CHECK(waitFor([&] { return !e.firmware().showingSettings() && e.firmware().led(17, 0).color == cyan; }));
+    for (int page = 17; page <= 25; ++page) {
+      tap(page, 3);
+      expect(waitFor([&] { return e.firmware().led(page, 3).color == green; }),
+             "page pad " + juce::String(page) + " remains selected after release");
+      e.press(22, 2, 0.5f, 0.5f);
+      expect(waitFor([&] { return e.firmware().led(22, 2).color == white; }),
+             "Info held on page pad " + juce::String(page));
+      expect(waitFor([&] {
+        for (int column = 1; column <= 16; ++column)
+          for (int row = 0; row < 8; ++row)
+            if (e.firmware().led(column, row).color == white) return true;
+        return false;
+      }), "left-grid Info text on page pad " + juce::String(page));
+      CHECK(e.firmware().led(page, 3).color == green);
+      e.release(22, 2);
+      CHECK(waitFor([&] { return e.firmware().led(22, 2).color != white; }));
+    }
+    CHECK(e.firmware().led(17, 2).color == 0);
+    CHECK(e.firmware().led(23, 2).color == cyan);
+    tap(23, 2);
+    CHECK(e.firmware().led(17, 2).color == cyan);
+  }
+
+  e.start(128);
+  CHECK(e.firmware().columns() == 17);
+  e.takeMidiOut();
+  e.press(5, 4, 0.5f, 0.5f);
+  const auto ordinary = drained(e);
+  e.release(5, 4);
+  CHECK(noteOns(ordinary) > 0);
+
+  e.start(200);
+  tap(0, 7);
+  CHECK(waitFor(selector));
+  e.start(128);
+}
+
 // ---------------------------------------------------------------------------------------------
 // the instrument's pace
 
@@ -971,6 +1028,7 @@ Suite expression("Expression", {
 });
 
 Suite bridge("Firmware bridge", {
+  { "ds_stock_surface_reopens_after_a_model_switch", ds_stock_surface_reopens_after_a_model_switch },
   { "the_bridge_reports_a_settings_screen", the_bridge_reports_a_settings_screen },
   { "the_bridge_reports_the_sequencer_and_its_settings", the_bridge_reports_the_sequencer_and_its_settings },
   { "the_bridge_reports_the_bend_range", the_bridge_reports_the_bend_range },

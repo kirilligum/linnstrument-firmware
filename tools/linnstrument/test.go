@@ -164,6 +164,10 @@ func findCompiler() (string, error) {
 }
 
 func runTests(repo string, filter string) error {
+	sanitizers, err := testSanitizerFlags(os.Getenv("LINN_TEST_SANITIZERS"))
+	if err != nil {
+		return err
+	}
 	if filter != "" {
 		names, err := testNames(repo)
 		if err != nil {
@@ -208,9 +212,14 @@ func runTests(repo string, filter string) error {
 	if err := os.WriteFile(unit, []byte(sb.String()), 0o644); err != nil {
 		return err
 	}
-	binary := filepath.Join(buildDir, "run_tests"+exeSuffix())
+	binaryName := "run_tests"
+	if len(sanitizers) != 0 {
+		binaryName += "_sanitized"
+	}
+	binary := filepath.Join(buildDir, binaryName+exeSuffix())
 	support := filepath.Join(testsDir, "support")
 	args := []string{"-std=gnu++11", "-g", "-O1", "-w", "-I", support, "-I", repo, "-o", binary, unit, filepath.Join(support, "arduino_mock.cpp")}
+	args = append(args, sanitizers...)
 	fmt.Printf("Compiling %d test files with the sketch (%s)\n", len(testFiles), cxx)
 	if err := run(cxx, args...); err != nil {
 		return fmt.Errorf("test build failed: %w", err)
@@ -219,4 +228,16 @@ func runTests(repo string, filter string) error {
 		return run(binary, filter)
 	}
 	return run(binary)
+}
+
+// Sanitizers are opt-in because compiler and runtime support varies by host.
+func testSanitizerFlags(value string) ([]string, error) {
+	switch value {
+	case "":
+		return nil, nil
+	case "1":
+		return []string{"-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-omit-frame-pointer"}, nil
+	default:
+		return nil, fmt.Errorf("LINN_TEST_SANITIZERS must be empty or 1")
+	}
 }

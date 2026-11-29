@@ -21,6 +21,7 @@ iteration to constitute the arpeggiated sequence.
 **************************************************************************************************/
 
 void resetAllTouches() {
+  if (!dsOrdinaryMappingsAvailable()) return;
   midiSendNoteOffForAllTouches(LEFT);
   midiSendNoteOffForAllTouches(RIGHT);
   noteTouchMapping[LEFT].initialize(LEFT);

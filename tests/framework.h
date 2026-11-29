@@ -21,6 +21,8 @@ limitations under the License.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
+#include <type_traits>
 
 struct LinnTest {
   const char* name;
@@ -56,27 +58,74 @@ struct LinnTestRegistration {
     }                                                                           \
   } while (0)
 
-#define CHECK_EQ(actual, expected)                                                            \
-  do {                                                                                        \
-    ++linnChecks;                                                                             \
-    long long linnA = (long long)(actual), linnB = (long long)(expected);                     \
-    if (linnA != linnB) {                                                                     \
-      ++linnFailures;                                                                         \
-      std::printf("  FAIL %s:%d  %s == %s  (got %lld, expected %lld)\n", __FILE__, __LINE__, \
-                  #actual, #expected, linnA, linnB);                                          \
-    }                                                                                         \
-  } while (0)
+template <typename A, typename B>
+struct LinnFloatingComparison {
+  static const bool value = std::is_floating_point<A>::value || std::is_floating_point<B>::value;
+};
 
-#define CHECK_NEAR(actual, expected, tolerance)                                                  \
-  do {                                                                                           \
-    ++linnChecks;                                                                                \
-    long long linnA = (long long)(actual), linnB = (long long)(expected);                        \
-    long long linnD = linnA > linnB ? linnA - linnB : linnB - linnA;                             \
-    if (linnD > (long long)(tolerance)) {                                                        \
-      ++linnFailures;                                                                            \
-      std::printf("  FAIL %s:%d  %s within %lld of %s  (got %lld, expected %lld)\n", __FILE__,  \
-                  __LINE__, #actual, (long long)(tolerance), #expected, linnA, linnB);           \
-    }                                                                                            \
-  } while (0)
+template <typename A, typename B>
+typename std::enable_if<!LinnFloatingComparison<A, B>::value, bool>::type
+linnEqual(A actual, B expected) { return (long long)actual == (long long)expected; }
+
+template <typename A, typename B>
+typename std::enable_if<LinnFloatingComparison<A, B>::value, bool>::type
+linnEqual(A actual, B expected) { return (long double)actual == (long double)expected; }
+
+template <typename A, typename B>
+typename std::enable_if<!LinnFloatingComparison<A, B>::value>::type
+linnPrintEqual(A actual, B expected) {
+  std::printf("  (got %lld, expected %lld)\n", (long long)actual, (long long)expected);
+}
+
+template <typename A, typename B>
+typename std::enable_if<LinnFloatingComparison<A, B>::value>::type
+linnPrintEqual(A actual, B expected) {
+  std::printf("  (got %.17Lg, expected %.17Lg)\n", (long double)actual, (long double)expected);
+}
+
+template <typename A, typename B, typename T>
+typename std::enable_if<!LinnFloatingComparison<A, B>::value && !std::is_floating_point<T>::value, bool>::type
+linnNear(A actual, B expected, T tolerance) {
+  long long a = (long long)actual, b = (long long)expected, t = (long long)tolerance;
+  unsigned long long difference = a >= b ? (unsigned long long)a - (unsigned long long)b :
+                                           (unsigned long long)b - (unsigned long long)a;
+  return t >= 0 && difference <= (unsigned long long)t;
+}
+
+template <typename A, typename B, typename T>
+typename std::enable_if<LinnFloatingComparison<A, B>::value || std::is_floating_point<T>::value, bool>::type
+linnNear(A actual, B expected, T tolerance) {
+  long double a = (long double)actual, b = (long double)expected, t = (long double)tolerance;
+  return t >= 0 && (a == b || std::fabs(a - b) <= t);
+}
+
+template <typename A, typename B>
+void linnCheckEqual(A actual, B expected, const char* file, int line, const char* a, const char* b) {
+  ++linnChecks;
+  if (!linnEqual(actual, expected)) {
+    ++linnFailures;
+    std::printf("  FAIL %s:%d  %s == %s", file, line, a, b);
+    linnPrintEqual(actual, expected);
+  }
+}
+
+template <typename A, typename B, typename T>
+void linnCheckNear(A actual, B expected, T tolerance, const char* file, int line, const char* a, const char* b) {
+  ++linnChecks;
+  if (!linnNear(actual, expected, tolerance)) {
+    ++linnFailures;
+    std::printf("  FAIL %s:%d  %s within %.17Lg of %s (got %.17Lg, expected %.17Lg)\n",
+                file, line, a, (long double)tolerance, b, (long double)actual, (long double)expected);
+  }
+}
+
+#define CHECK_EQ(actual, expected) do { \
+  auto linnA = (actual); auto linnB = (expected); \
+  linnCheckEqual(linnA, linnB, __FILE__, __LINE__, #actual, #expected); \
+} while (0)
+#define CHECK_NEAR(actual, expected, tolerance) do { \
+  auto linnA = (actual); auto linnB = (expected); auto linnT = (tolerance); \
+  linnCheckNear(linnA, linnB, linnT, __FILE__, __LINE__, #actual, #expected); \
+} while (0)
 
 #endif

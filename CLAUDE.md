@@ -36,9 +36,17 @@ commit (`-modified` added for uncommitted sketch changes), which the Updater
 shows before it flashes:
 
 ```
-arduino-cli compile --fqbn arduino:sam:arduino_due_x \
-  --libraries libraries --output-dir build .
+arduino-cli compile --clean --fqbn arduino:sam:arduino_due_x \
+  --libraries libraries --output-dir build \
+  --build-property compiler.cpp.extra_flags=-flto \
+  --build-property compiler.c.extra_flags=-flto \
+  --build-property compiler.c.elf.extra_flags=-flto \
+  --build-property compiler.ar.cmd=arm-none-eabi-gcc-ar .
 ```
+
+The local tool and CI use the same link-time optimization flags and avoid
+cached objects. The first-bank size check still applies. A successful compile
+does not establish device timing, stack margin or behavior.
 
 Rules and facts:
 
@@ -404,8 +412,8 @@ into place from a `_200` or `_128` variant at boot. `NUMROWS` is 8 on both.
 
 What differs, and where:
 
-* Scan order and cell count: `SCANNED_CELLS_200` / `SCANNED_CELLS_128` and
-  `CELLCOUNT` (201 or 129) in `ls_handleTouches.ino`, so a full scan of the
+* Scan order and cell count: `initializeTouchHandling()` fills `SCANNED_CELLS`
+  and sets `CELLCOUNT` (201 or 129) in `ls_handleTouches.ino`, so a full scan of the
   128 is shorter.
 * Sensor: the per-cell `Z_BIAS` table in `ls_sensor.ino`, and the X range over
   the whole surface (0 to 4265 on a 200, about 2660 on a 128, see

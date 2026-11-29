@@ -1,0 +1,9 @@
+# Typed generation and song scratch lifetime review
+
+This review applies to the isolated `build/overlay-typed-generation/linnstrument-firmware` C++17 candidate, not the root firmware.
+
+`DsOwnerImageWorkspace` now has a real `DsOrderedFullPrepare` union member. On a successful exclusive borrow, the assignment to `generation.owner` names that member and starts its lifetime under the C++17 union-assignment rule. `DsOrderedFullPrepare` is asserted trivially default constructible, and the subsequent value assignment initializes the active object before use. The returned pointer identifies that typed object. On release, assignment to `image.valid` names and activates the image member, whose trivial default constructor was already asserted. Only `valid` and `inUse` are used until the image is initialized for its next purpose. The scratch's `generationHarmony` member is similarly activated before its fields are passed to generation code. The three song scratch activation helpers name pattern, core, and modulation members directly, with trivial default construction asserted, before functions receive references to them.
+
+The boot loader temporarily stores manifest bytes in song scratch. It decodes those bytes before activating the pattern member and decoding the image's pattern, preserving the previous operation order. The incremental core apply path activates core once before decode and retains it across service calls. LFO and virtual CV settings share one modulation member and remain live together.
+
+A catalog scan found no other `new (` constructions in the experimental sketch and headers. The normal and ASan/UBSan desktop suites passed; a release-flag mutation was caught. These tests cannot prove the C++ lifetime rules. This review does not establish target timing, complete call-chain stack use, C++11 compatibility, physical storage binding, or release safety. The experimental target build fails its flash layout.

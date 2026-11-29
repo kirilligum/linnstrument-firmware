@@ -37,29 +37,6 @@ const char* defaultAudienceMessages[16] = {
   "HELLO BARCELONA"
 };
 
-// These arrays use the setLed encoding scheme where the color is bitshifted << 3 and ORed with the CellDisplay value
-const byte CUSTOM_LEDS_PATTERN1[LED_LAYER_SIZE] = {
-   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-   0, 25,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 25,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 25,
-   0, 25,  0,  0, 25,  0, 25,  0, 25,  0, 25,  0,  0, 25,  0,  0, 25,  0, 25,  0, 25,  0, 25,  0,  0, 25,
-   0, 25,  0,  0, 25,  0, 25,  0, 25,  0, 25,  0,  0, 25,  0,  0, 25,  0, 25,  0, 25,  0, 25,  0,  0, 25,
-   0, 25,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 25,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 25,
-   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
-   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0
-};
-
-const byte CUSTOM_LEDS_PATTERN2[LED_LAYER_SIZE] = {
-   0,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0,
-   0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17,
-   0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73,
-   0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,
-   0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,
-   0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,
-   0, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,
-   0, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25,  0, 41,  0,  9,  0, 17, 33,  0, 49,  0, 73, 25
-};
-
 unsigned long tempoChangeTime = 0;           // time of last touch for tempo change
 
 void GlobalSettings::setSwitchAssignment(byte whichSwitch, byte assignment, boolean disableSame) {
@@ -75,6 +52,12 @@ void GlobalSettings::setSwitchAssignment(byte whichSwitch, byte assignment, bool
 }
 
 void switchSerialMode(boolean flag) {
+  if (flag && (dsSurfaceActive() || dsStockProductTransitioning() ||
+      dsFileRunnerLocksRoute() || dsIntegrationRunnerBlocksExternal())) return;
+  if (!flag && Device.serialMode) {
+    if (!dsOrdinaryMappingsAvailable()) return;
+    dsStockSerialAbort();
+  }
   if (controlModeActive) {
     controlModeActive = false;
     clearDisplay();
@@ -104,7 +87,7 @@ void applySerialMode() {
   }
 }
 
-void initializeStorage() {
+boolean initializeStorage() {
   byte bootblock = dueFlashStorage.read(0);
 
   if (bootblock != 0) {                                   // See if we need to boot from scratch
@@ -118,10 +101,10 @@ void initializeStorage() {
       Device.serialMode = false;
     }
 
-    writeInitialProjectSettings();
-    writeSettingsToFlash();                               // Store the initial default settings
+    // Store the initial default settings
+    if (!writeInitialProjectSettings() || !writeSettingsToFlash()) return false;
 
-    dueFlashStorage.write(0, 0);                          // Zero out the firstTime location.
+    if (!dueFlashStorage.write(0, 0) || dueFlashStorage.read(0) != 0) return false; // Zero out the firstTime location.
     setDisplayMode(displayCalibration);                   // Automatically start calibration after firmware update.
     initializeCalibrationSamples();
     
@@ -156,6 +139,7 @@ void initializeStorage() {
       }
     }
   }
+  return true;
 }
 
 void storeSettings() {
@@ -165,7 +149,8 @@ void storeSettings() {
   }
 }
 
-void writeAdaptivelyToFlash(uint32_t offset, byte* source, int length) {
+boolean writeAdaptivelyToFlash(uint32_t offset, byte* source, int length) {
+  if (!source || length <= 0 || !dueFlashWritableRange(LINN_FLASH_WRITE_LIMIT, offset, (uint32_t)length)) return false;
   // batch and slow down the flash storage in low power mode
   if (Device.operatingLowPower) {
     unsigned long now = millis();
@@ -181,35 +166,26 @@ void writeAdaptivelyToFlash(uint32_t offset, byte* source, int length) {
     int total = length;
     int i = 0;
     while (i+batchsize < total) {
-      dueFlashStorage.write(offset+i, source+i, batchsize);
+      if (!dueFlashStorage.write(offset+i, source+i, batchsize)) return false;
       i += batchsize;
       delayUsec(100);
     }
 
     int remaining = total - i;
     if (remaining > 0) {
-      dueFlashStorage.write(offset+i, source+i, remaining);
+      if (!dueFlashStorage.write(offset+i, source+i, remaining)) return false;
     }
     delayUsec(100);
   }
   // do the faster possible flash storage in regular power mode
   else {
-    dueFlashStorage.write(offset, source, length);
+    if (!dueFlashStorage.write(offset, source, length)) return false;
   }
+  return true;
 }
 
-void writeSettingsToFlash() {
-  DEBUGPRINT((2,"writeSettingsToFlash size="));
-  DEBUGPRINT((2,sizeof(Configuration)));
-  DEBUGPRINT((2," bytes"));
-  DEBUGPRINT((2,"\n"));
-
-  disableLedDisplay();
-
-  // read the marker to know which configuration version was last written successfully
+boolean writeSettingsToFlashCore() {
   byte marker = dueFlashStorage.read(SETTINGS_OFFSET);
-  // update the marker and the flash memory offset to now write to the other configuration version
-  // ensuring that the previous one remains coherent
   uint32_t configOffset;
   if (marker == 0) {
     marker = 1;
@@ -219,18 +195,28 @@ void writeSettingsToFlash() {
     marker = 0;
     configOffset = 0;
   }
+  uint32_t address = SETTINGS_OFFSET + sizeof(unsigned long) + configOffset;
+  boolean stored = writeAdaptivelyToFlash(address, (byte*)&config, sizeof(Configuration));
+  if (stored) stored = memcmp(dueFlashStorage.readAddress(address), &config, sizeof(Configuration)) == 0;
+  if (stored) stored = dueFlashStorage.write(SETTINGS_OFFSET, marker);
+  if (stored) stored = dueFlashStorage.read(SETTINGS_OFFSET) == marker;
+  return stored;
+}
 
-  // write to flash, taking low power mode into account
-  writeAdaptivelyToFlash(SETTINGS_OFFSET+sizeof(unsigned long)+configOffset, (byte*)&config, sizeof(Configuration));
+boolean writeSettingsToFlash() {
+  DEBUGPRINT((2,"writeSettingsToFlash size="));
+  DEBUGPRINT((2,sizeof(Configuration)));
+  DEBUGPRINT((2," bytes"));
+  DEBUGPRINT((2,"\n"));
 
-  // write the marker after the configuration data so that this version becomes to latest coherent one
-  dueFlashStorage.write(SETTINGS_OFFSET, marker);
-
+  disableLedDisplay();
+  boolean stored = writeSettingsToFlashCore();
   clearFullDisplay();
   completelyRefreshLeds();
   updateDisplay();
   enableLedDisplay();
- }
+  return stored;
+}
 
 void loadSettings() {
   // read the marker to know which configuration version was last written successfully
@@ -243,27 +229,55 @@ void loadSettings() {
   memcpy(&config, dueFlashStorage.readAddress(SETTINGS_OFFSET+sizeof(unsigned long)+configOffset), sizeof(Configuration));
 }
 
-void writeInitialProjectSettings() {
-  dueFlashStorage.write(PROJECTS_OFFSET, 0);
+boolean writeInitialProjectSettings() {
+  if (!dueFlashStorage.write(PROJECTS_OFFSET, 0) || dueFlashStorage.read(PROJECTS_OFFSET) != 0) return false;
 
   for (byte i = 0; i < PROJECT_INDEXES_COUNT; ++i) {
-    dueFlashStorage.write(PROJECT_INDEX_OFFSET(0, i), i);
-    dueFlashStorage.write(PROJECT_INDEX_OFFSET(1, i), i);
+    if (!dueFlashStorage.write(PROJECT_INDEX_OFFSET(0, i), i) ||
+        dueFlashStorage.read(PROJECT_INDEX_OFFSET(0, i)) != i ||
+        !dueFlashStorage.write(PROJECT_INDEX_OFFSET(1, i), i) ||
+        dueFlashStorage.read(PROJECT_INDEX_OFFSET(1, i)) != i) return false;
   }
 
   for (byte p = 0; p <= MAX_PROJECTS; ++p) {
-    writeProjectToFlashRaw(p);
+    uint32_t offset = PROJECTS_OFFSET + PROJECTS_MARKERS_SIZE + p * SINGLE_PROJECT_SIZE;
+    if (!writeProjectToFlashRaw(p) || memcmp(dueFlashStorage.readAddress(offset), &Project, sizeof(Project))) return false;
   }
+  return true;
 }
 
-void writeProjectToFlashRaw(byte project) {
+// The active entries must be a permutation of the 16 projects plus the
+// spare slot. Invalid maps must never be used as flash addresses.
+boolean readValidProjectMap(byte& marker, byte* indexes) {
+  if (!indexes) return false;
+  byte current = dueFlashStorage.read(PROJECTS_OFFSET);
+  if (current > 1) return false;
+  byte candidate[PROJECT_INDEXES_COUNT];
+  memcpy(candidate, dueFlashStorage.readAddress(PROJECT_INDEX_OFFSET(current, 0)), sizeof(candidate));
+  uint32_t seen = 0;
+  for (byte i = 0; i <= MAX_PROJECTS; ++i) {
+    byte slot = candidate[i];
+    if (slot > MAX_PROJECTS) return false;
+    uint32_t bit = 1UL << slot;
+    if (seen & bit) return false;
+    seen |= bit;
+  }
+  marker = current;
+  memcpy(indexes, candidate, sizeof(candidate));
+  return true;
+}
+
+boolean writeProjectToFlashRaw(byte project) {
+  if (project > MAX_PROJECTS) return false;
   // write to flash, taking low power mode into account
   uint32_t projectOffset = PROJECTS_OFFSET + PROJECTS_MARKERS_SIZE + project * SINGLE_PROJECT_SIZE;
   Project.tempo = FXD4_TO_INT(fxd4CurrentTempo);
-  writeAdaptivelyToFlash(projectOffset, (byte*)&Project, sizeof(SequencerProject));
+  return writeAdaptivelyToFlash(projectOffset, (byte*)&Project, sizeof(SequencerProject));
 }
 
-void writeProjectToFlash(byte project) {
+boolean writeProjectToFlash(byte project) {
+  byte marker, previousIndexes[PROJECT_INDEXES_COUNT];
+  if (project >= MAX_PROJECTS || !readValidProjectMap(marker, previousIndexes)) return false;
   DEBUGPRINT((2,"writeProjectToFlash size="));
   DEBUGPRINT((2,sizeof(SequencerProject)));
   DEBUGPRINT((2," bytes"));
@@ -273,31 +287,26 @@ void writeProjectToFlash(byte project) {
   clearFullDisplay();
   completelyRefreshLeds();
 
-  // read marker of the current index marker
-  byte marker = dueFlashStorage.read(PROJECTS_OFFSET);
-
-  // read the location of the temporary project storage
-  byte previousIndexes[PROJECT_INDEXES_COUNT];
-  memcpy(&previousIndexes, dueFlashStorage.readAddress(PROJECT_INDEX_OFFSET(marker, 0)), PROJECT_INDEXES_COUNT);
   byte tmpIndex = previousIndexes[MAX_PROJECTS];
   byte prjIndex = previousIndexes[project];
 
-  writeProjectToFlashRaw(tmpIndex);
+  boolean stored = writeProjectToFlashRaw(tmpIndex);
 
   // write the marker after the project data so that this version becomes to latest coherent one
   byte newMarker = 1 - marker;
   previousIndexes[project] = tmpIndex;
   previousIndexes[MAX_PROJECTS] = prjIndex;
-  dueFlashStorage.write(PROJECT_INDEX_OFFSET(newMarker, 0), previousIndexes, PROJECT_INDEXES_COUNT);
-  dueFlashStorage.write(PROJECTS_OFFSET, newMarker);
+  if (stored) stored = dueFlashStorage.write(PROJECT_INDEX_OFFSET(newMarker, 0), previousIndexes, PROJECT_INDEXES_COUNT);
+  if (stored) stored = dueFlashStorage.write(PROJECTS_OFFSET, newMarker);
 
   updateDisplay();
+  return stored;
 }
 
 void loadProject(byte project) {
-  // read the marker to know which configuration version was last written successfully
-  byte marker = dueFlashStorage.read(PROJECTS_OFFSET);
-  byte prjIndex = dueFlashStorage.read(PROJECT_INDEX_OFFSET(marker, project));
+  byte marker, indexes[PROJECT_INDEXES_COUNT];
+  if (project >= MAX_PROJECTS || !readValidProjectMap(marker, indexes)) return;
+  byte prjIndex = indexes[project];
 
   uint32_t projectOffset = PROJECTS_OFFSET + PROJECTS_MARKERS_SIZE + prjIndex * SINGLE_PROJECT_SIZE;
   memcpy(&Project, dueFlashStorage.readAddress(projectOffset), sizeof(SequencerProject));
@@ -343,6 +352,28 @@ void storeSettingsToPreset(byte p) {
   memcpy(&config.preset[p].split[RIGHT], &Split[RIGHT], sizeof(SplitSettings));
 }
 
+static void initializeCustomLedPatterns() {
+  static const byte pitchColors[] = {
+    COLOR_OFF, COLOR_BLUE, COLOR_OFF, COLOR_RED, COLOR_OFF, COLOR_YELLOW,
+    COLOR_CYAN, COLOR_OFF, COLOR_MAGENTA, COLOR_OFF, COLOR_ORANGE, COLOR_GREEN
+  };
+  // Green markers recur every octave. The two center rows add four pitches.
+  const uint16_t centerRowPitches = (1u << 0) | (1u << 3) | (1u << 5) | (1u << 7) | (1u << 9);
+  for (byte row = 0; row < MAXROWS; ++row) {
+    const uint16_t markers = row == 3 || row == 4 ? centerRowPitches : row == 2 || row == 5 ? 1 : 0;
+    byte* markersRow = Device.customLeds[0] + row * MAXCOLS;
+    byte* colorsRow = Device.customLeds[1] + row * MAXCOLS;
+    markersRow[0] = colorsRow[0] = 0;
+    for (byte column = 1; column < MAXCOLS; ++column) {
+      const byte pitch = column - 1;
+      const byte color = pitchColors[(pitch + row * 5) % 12];
+      markersRow[column] = markers & (1u << (pitch % 12)) ? (COLOR_GREEN << 3) | cellOn : 0;
+      colorsRow[column] = color ? (color << 3) | cellOn : 0;
+    }
+  }
+  memset(Device.customLeds[2], 0, LED_LAYER_SIZE);
+}
+
 // The first time after new code is loaded into the Linnstrument, this sets the initial defaults of all settings.
 // On subsequent startups, these values are overwritten by loading the settings stored in flash.
 void initializeDeviceSettings() {
@@ -363,9 +394,7 @@ void initializeDeviceSettings() {
 
   initializeAudienceMessages();
 
-  memcpy(&Device.customLeds[0][0], &CUSTOM_LEDS_PATTERN1[0], LED_LAYER_SIZE);
-  memcpy(&Device.customLeds[1][0], &CUSTOM_LEDS_PATTERN2[0], LED_LAYER_SIZE);
-  memset(&Device.customLeds[2][0], 0, LED_LAYER_SIZE);
+  initializeCustomLedPatterns();
 }
 
 void initializeAudienceMessages() {
@@ -1452,6 +1481,9 @@ void handlePerSplitSettingNewTouch() {
             Split[Global.currentPerSplit].ccFaders = false;
           }
           break;
+        case 3:
+          if (dsModeSelectorRequest()) setDisplayMode(displayNormal);
+          break;
       }
       break;
   }
@@ -2410,6 +2442,7 @@ void handleTempoNewTouch() {
 
 void changeUserFirmwareMode(boolean active) {
   if (userFirmwareActive == active) return;
+  if (active && (dsSurfaceActive() || dsIntegrationRunnerBlocksExternal() || dsFileRunnerLocksRoute())) return;
 
   userFirmwareActive = active;
 
@@ -2953,6 +2986,8 @@ void handleGlobalSettingNewTouch() {
 }
 
 void changeMidiIO(byte where) {
+  if (dsSurfaceActive() || dsStockProductTransitioning() ||
+      dsFileRunnerLocksRoute() || dsIntegrationRunnerBlocksExternal()) return;
   if (where == 0) {
     Global.midiIO = 0;       // Set LOW for DIN jacks
   }

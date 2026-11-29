@@ -93,7 +93,7 @@ void initializeCalibrationSamples() {
 
 int32_t calculateReferenceX(byte col) {
   if (col == 0) {
-    return FXD_MUL(FXD_FROM_INT(-1), FXD_CALX_HALF_UNIT) + FXD_CALX_BORDER_OFFSET;;
+    return FXD_CALX_BORDER_OFFSET - FXD_CALX_HALF_UNIT;
   }
   else if (col < NUMCOLS) {
     return FXD_MUL(FXD_CALX_FULL_UNIT, FXD_FROM_INT(col - 1)); // center in the middle of the cells
@@ -179,7 +179,10 @@ short calculateCalibratedX(short rawX) {
 }
 
 signed char calculateCalibratedY(short rawY) {
-  byte col = (sensorCol - 1) / 3;
+  // User firmware can report touches in the control column. Use the nearest
+  // playing column's Y calibration instead of extrapolating from column -1.
+  byte calibrationCol = sensorCol ? sensorCol : 1;
+  byte col = (calibrationCol - 1) / 3;
   byte row = sensorRow;
 
   int32_t fxdLeftY = FXD_DIV(FXD_FROM_INT(constrain(rawY, Device.calCols[col][row].minY, Device.calCols[col][row].maxY) - Device.calCols[col][row].minY), Device.calCols[col][row].fxdRatio);
@@ -188,7 +191,7 @@ signed char calculateCalibratedY(short rawY) {
     fxdRightY = FXD_DIV(FXD_FROM_INT(constrain(rawY, Device.calCols[col+1][row].minY, Device.calCols[col+1][row].maxY) - Device.calCols[col+1][row].minY), Device.calCols[col+1][row].fxdRatio);
   }
 
-  byte bias = (sensorCol - 1) % 3;
+  byte bias = (calibrationCol - 1) % 3;
   int result = FXD_TO_INT(FXD_MUL(fxdLeftY, FXD_DIV(FXD_CONST_3 - FXD_FROM_INT(bias), FXD_CONST_3)) +
                           FXD_MUL(fxdRightY, FXD_DIV(FXD_FROM_INT(bias), FXD_CONST_3)));
 

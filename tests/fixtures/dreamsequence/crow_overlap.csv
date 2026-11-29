@@ -1,0 +1,6 @@
+trigger_then_clock,pulse,set:10,set:0
+clock_then_trigger,set:10,pulse,set:0
+retrigger,pulse,pulse
+clock_then_voltage,set:10,set:3,set:0
+overlapping_clocks,set:10,set:10,set:0,pulse,set:0
+clock_trigger_voltage,set:10,pulse,set:-2,set:0

@@ -18,8 +18,40 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
+
+func TestFlashAndUpdateRejectUnsafeRawImageBeforeDeviceAccess(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "too-large.bin")
+	if err := os.WriteFile(path, make([]byte, dueFirstFlashBank+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, action := range map[string]func() error{
+		"flash":  func() error { return flash(dir, "nonexistent-port", path) },
+		"update": func() error { return update(dir, "nonexistent-port", path) },
+	} {
+		if err := action(); err == nil || !strings.Contains(err.Error(), "protected settings") {
+			t.Errorf("%s: expected protected-flash error before device access, got %v", name, err)
+		}
+	}
+	if err := os.WriteFile(path, make([]byte, dueFirstFlashBank), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateFirmwareFile(path); err != nil {
+		t.Fatalf("first-bank boundary rejected: %v", err)
+	}
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateFirmwareFile(path); err == nil {
+		t.Fatal("empty firmware accepted")
+	}
+	if err := validateFirmwareFile(dir); err == nil {
+		t.Fatal("directory accepted as firmware")
+	}
+}
 
 func TestFindBossacPrefersTheBundledCopy(t *testing.T) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {

@@ -175,7 +175,9 @@ seconds after that) prove that your setup works.
 Building
 --------
 
-There are three ways to build, and they all produce the same firmware:
+There are three ways to build. The command-line and CI builds use link-time
+optimization; the Arduino IDE build may differ and must also pass the image
+size check before use:
 
 1. **Arduino IDE 2.x.** Install the "Arduino SAM Boards (32-bits ARM
    Cortex-M3)" core, version 1.6.12. Then copy the folder
@@ -192,6 +194,29 @@ There are three ways to build, and they all produce the same firmware:
    with `-modified` added when the change isn't committed yet. That copy is
    the one to give the Updater. Once the core has been compiled, this takes
    about ten seconds. See "What to install".
+
+   The tool uses a clean compile and links with LTO using the SAM toolchain's
+   `gcc-ar` wrapper. This reduces the control image's flash use, but does not
+   qualify the full Dreamsequence build or replace device timing and stack
+   checks.
+
+   `go run ./tools/linnstrument check-image FILE.bin` checks that a nonempty
+   regular firmware file fits in the first flash bank. The build workflow
+   runs this before packaging an artifact. This size check does not qualify
+   firmware behavior or make an experimental image safe to flash.
+
+   `go run ./tools/linnstrument inspect-recovery FILE.elf` is a read-only
+   placement diagnostic for an experimental recovery ELF. It requires every
+   file-backed load, including RAM initializers, to reside in the first flash
+   bank and checks the entry, vector and RAM ranges. It does not verify the
+   recovery behavior, physical storage or safety of flashing the image.
+
+   `go run ./tools/linnstrument inspect-split FILE.elf` is a read-only
+   diagnostic for an experimental split-flash ELF. It reports the file-backed
+   load ranges, hashes and flash-page coverage after checking the protected
+   settings gap and vector table. Partially covered page addresses are listed
+   for further analysis. It does not create a firmware package, contact an instrument, or
+   establish that an image is safe to flash.
 3. **GitHub Actions.** Every push to any branch, and every pull request, is
    compiled automatically. Open the "Actions" tab on GitHub, click the run for
    your commit, and download the firmware from "Artifacts" at the bottom. The
@@ -377,14 +402,57 @@ one, delete the older `.bin` from the folder first. Then:
 For developers, `tools/linnstrument` does from the command line what the
 Updater does, with the Updater's signed bossac for macOS and Windows bundled
 in `tools/bossac/` (see its README) so no Arduino installation is needed.
-`go run ./tools/linnstrument update` backs up the settings and sequencer
-projects, flashes `build/linnstrument-firmware.ino.bin` and restores them.
-`flash` alone erases the settings, `backup` and `restore` move them
-separately, and `probe` confirms that a unit in serial mode is talking.
+`go run ./tools/linnstrument update` backs up the instrument, flashes
+`build/linnstrument-firmware.ino.bin`, and restores the backup. `backup` and
+`restore` run those transfers independently. `probe` checks the connection
+to a unit in serial mode. Backups cover settings, calibration and ordered
+sequencer projects. Restore checks the archive before it opens the instrument.
+Older ordinary backups without a checksum are still accepted.
+
+On a LinnStrument 200 running firmware with native Dreamsequence, the same
+archive includes four song slots, the user template, preferences and global
+masks. Stop playback, exit Dreamsequence, resolve any unsaved edits and open
+OS Update in Global Settings. Run `go run ./tools/linnstrument backup FILE`
+to save a verified JSON archive from the connected unit. Keep that file when
+installing another firmware. `update` checks that its target image supports
+native restore before flashing when the backup contains Dreamsequence data.
+If a restore is interrupted, re-enter OS Update and run
+`go run ./tools/linnstrument restore FILE` again using the same archive. The
+tool verifies the restored library byte for byte before sending the ordinary
+settings.
+
+`DS_TEST_FIRMWARE_BRIDGE=1 go test ./tools/linnstrument -run '^TestStockLibraryRoundTrip$' -count=1`
+exercises backup, simulated flash erase, restore and reboot through the
+desktop firmware's serial dispatcher.
 `midimode` and `serialmode` switch the unit between its two USB personalities
 from the command line; the latter sends NRPN 271 through
 [sendmidi](https://github.com/gbevin/SendMIDI), which must be installed. Run
 the tool without arguments for the full list.
+
+### Roll back a Dreamsequence installation
+
+Save a fresh native backup before using the previous Updater. After installing
+the previous firmware, enter OS Update and restore the ordinary backup saved
+before Dreamsequence was first installed. This recovers its settings,
+calibration and ordinary sequencer projects. Keep the newer native backup for
+restoring your Dreamsequence songs and the settings and projects from that
+same backup when you reinstall compatible firmware.
+
+### Add Dreamsequence songs to a backup
+
+Use a fresh `backup` from the destination instrument. Each song needs an empty
+numbered slot. This example assigns three `.ldsq` files to slots 1, 2 and 3.
+
+```sh
+go run ./tools/linnstrument stage-songs instrument.json \
+  1 base.ldsq 2 events.ldsq 3 modulation.ldsq
+```
+
+The command prints the path to a separate verified JSON archive in the same
+directory as the source backup. In OS Update, use `restore` with that new
+archive to load the songs and restore the captured instrument settings.
+The firmware checks each song before publishing its slot. The original
+backup remains available for recovery.
 
 Before considering a change done, test on the instrument:
 
@@ -606,3 +674,101 @@ Glossary
   as tools, and RouteMIDI's offers MIDI ports.
 * **Virtual LinnStrument.** The firmware running on your computer behind a
   window (`tools/virtual/README.md`).
+
+# Dreamsequence reference verification
+
+For the Dreamsequence port, verify the pinned upstream checkout and source
+files before generating comparison fixtures:
+
+```
+python3 tools/dreamsequence-reference/verify.py /path/to/dreamsequence
+python3 -m unittest discover -s tools/dreamsequence-reference -p 'test_*.py'
+```
+
+The verifier reads the revision and file checksums from
+`plans/dreamsequence/evidence/source-manifest.json`.
+
+To regenerate the triad and default-mask reference vectors, install a Lua 5.3
+shared library and use verified Dreamsequence and Norns v2.8.4 checkouts:
+
+```
+python3 tools/dreamsequence-reference/run_theory.py /path/to/dreamsequence /path/to/norns > tests/fixtures/dreamsequence/theory-triads.csv
+DS_TEST_REFERENCE=/path/to/dreamsequence DS_TEST_NORNS=/path/to/norns python3 -m unittest discover -s tools/dreamsequence-reference -p 'test_*.py'
+```
+
+Use the same runner with `--kind lattice`, `--kind events`, `--kind maps`,
+`--kind voicing`, `--kind sequence`, `--kind transforms` or
+`--kind chord_names`, `--kind chord_custom_names`, `--kind chord_rotation`,
+`--kind chord_transpose`, `--kind event_ops`, `--kind event_targets` or
+`--kind event_options`, `--kind event_triggers`, `--kind event_change_mode` or
+`--kind event_pattern`, `--kind event_random_options`, `--kind event_shuffle` or
+`--kind event_generators` to regenerate the corresponding CSV in
+`tests/fixtures/dreamsequence/`. The event
+fixture records calls into a deterministic fake parameter object, including
+random draws. It does not model all Norns parameter actions. The maps fixture
+uses three scale/degree/tonic cases, both default and wide custom chords, eight
+two-note custom masks, and signed note indexes at three octaves.
+The `--kind grid_preview` fixture executes the pinned grid preview branches
+with controlled player parameters and transport state. The
+`--kind grid_preview_lifetime` fixture traces the pinned note owner and
+lattice through stopped and running pulses using a mock MIDI player.
+
+These vectors run the pinned upstream Lua modules. They are reference data,
+not tests of a LinnStrument implementation.
+
+The optional `crow_overlap` trace also requires a Crow source checkout at
+`b340579d94e57e2b43336611b2c4037cff74bb80`. Set `DS_TEST_CROW_SOURCE` along
+with `DS_TEST_REFERENCE` and `DS_TEST_NORNS` when running the reference tests.
+The test verifies the Crow Lua files by checksum. It executes Dreamsequence's
+trigger, voltage and clock functions through Crow's output wrapper with a
+mocked CASL timing engine. The trace includes successive clock callbacks,
+triggers and voltage writes in explicitly chosen orders. It checks commands and
+action replacement only; it does not establish the order of equal-time events,
+physical Crow timing or qualification of the LinnStrument port.
+
+Set `DS_TEST_VIRTUAL_PULSE_ARM_ELF` to a diagnostic ELF that retains
+`dsVirtualPulseArmProbe` to run its isolated ARM emulator cases. The probe uses
+simulated RAM and a MIDI queue; it does not exercise a physical MIDI peripheral
+or measure whole-firmware timing and stack use. Never flash the diagnostic ELF.
+The `test_arm_bank_clear_probe.py` reference test uses `DS_TEST_PRODUCT_ARM_ELF`
+to exercise isolated no-route bank cleanup and abort. It has the same diagnostic
+and physical-qualification limits.
+Set `DS_LUA_LIBRARY` to the shared library path if it is not installed in a
+standard library location.
+
+`python3 tools/dreamsequence-reference/capacity_bound.py` calculates the
+lossless storage lower bound documented in
+`plans/dreamsequence/evidence/capacity-lower-bound.md`. Pass
+`--available-flash` and `--available-ram` to compare it with an explicitly
+supplied free-space budget; `--stack-reserve` and `--ram-margin` reserve RAM.
+Passing that comparison alone does not prove that a design fits.
+
+`python3 tools/dreamsequence-reference/footprint_probe.py` builds temporary
+control and partial-Dreamsequence link probes and reports their flash, SRAM and
+compiler stack estimates. It never flashes the instrument. Pass `--arduino-cli`
+if the command is not on PATH. The probe is not a complete or playable port.
+Pass `--retain-dir NEW_DIRECTORY` to retain the diagnostic ELF and `.su` files;
+the directory must not already exist. Never flash the diagnostic binary.
+`--prepack-note-state` substitutes the retained historical note-table fixture
+in the temporary copies for comparisons.
+`--overlay-note-mappings` measures a diagnostic link that puts the DS engine
+in the shared mapping workspace. It lacks mode-routing guards and must never
+be run on an instrument or treated as an integrated memory result.
+`--overlay-all-ds-state` measures the same unsafe arrangement with all current
+probe state; it is also a diagnostic that must never be run.
+`--include-nor` additionally links the experimental NOR driver, scanner and
+writer with separate static state. It still omits the complete song owner.
+`--include-song-codecs` adds the provisional pattern, mask, LFO and virtual-bus
+codecs and separate diagnostic buffers; it also omits the complete song owner.
+With the optional Python `unicorn` package installed,
+`python3 tools/dreamsequence-reference/arm_note_probe.py ELF --layout packed`
+counts executed ARM instructions in the retained probe's note-aging function.
+These are instruction counts, not instrument timing or CPU cycles.
+
+The restricted event codec is a storage experiment, not the firmware format.
+Run its boundary and full-grid checks with:
+
+```
+c++ -std=c++11 -Wall -Wextra -Werror -o build/ds-restricted-codec-test tools/dreamsequence-reference/test_restricted_event_codec.cpp
+build/ds-restricted-codec-test
+```

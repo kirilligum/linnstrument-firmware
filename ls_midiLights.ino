@@ -159,9 +159,9 @@ void drawMidiText(int col, int row, struct Font* font, const char* text, byte co
   for (const char* t = text; *t; ++t) {
     const char* p = strchr(font->chars, *t);
     if (!p) continue;
-    Character* ch = font->data[p - font->chars];
+    const Character* ch = &font->data[p - font->chars];
     if (col + ch->width - 1 >= 1 && col < NUMCOLS) {
-      font_draw_char(col - 1, row, ch->data, color, ch->width, font->height, true, false, layer);
+      font_draw_char(col - 1, row, ch->rows, color, ch->width, font->height, true, false, layer);
     }
     col += ch->width;
     if (col >= 1 && col < NUMCOLS) {

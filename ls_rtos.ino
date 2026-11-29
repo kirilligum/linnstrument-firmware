@@ -117,7 +117,8 @@ inline void performContinuousTasks(unsigned long nowMicros) {
     }
 
     static boolean continuousFootSwitches = false;
-    if (!continuousFootSwitches) {
+    if (!continuousFootSwitches && !dsStockProductTransitioning() &&
+        !dsFileRunnerBlocksExternal() && !dsIntegrationRunnerBlocksExternal()) {
       continuousFootSwitches = true;
       checkTimeToReadFootSwitches(nowMicros);
       continuousFootSwitches = false;
@@ -146,7 +147,7 @@ inline void performContinuousTasks(unsigned long nowMicros) {
     continuousUpdateClock = false;
   }
 
-  if (clockUpdated) {
+  if (clockUpdated && !dsStockProductTransitioning()) {
     performCheckAdvanceArpeggiator();
     performCheckAdvanceSequencer();
   }
@@ -160,7 +161,8 @@ inline void performContinuousTasks(unsigned long nowMicros) {
   }
   else {
     static boolean continuousMidiInput = false;
-    if (!continuousMidiInput) {
+    if (!continuousMidiInput && !dsStockProductTransitioning() &&
+        !dsFileRunnerBlocksExternal() && !dsIntegrationRunnerBlocksExternal()) {
       continuousMidiInput = true;
       handleMidiInput(nowMicros);
       continuousMidiInput = false;
@@ -227,6 +229,7 @@ void playSleepAnimation() {
 
 // checks to see if it's time to sleep LinnStrument
 inline void checkSleep(unsigned long now) {
+  if (dsFileRunnerBlocksExternal() || dsIntegrationRunnerBlocksExternal()) return;
   if (Device.sleepActive && Device.sleepDelay > 0 && displayMode != displayAnimation && displayMode != displaySleep &&
       calcTimeDelta(now, lastTouchMoment) > Device.sleepDelay * 60000) {
     playSleepAnimation();

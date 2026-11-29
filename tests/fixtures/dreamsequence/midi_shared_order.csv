@@ -1,0 +1,7 @@
+tick,player,event,note,velocity,channel
+0,midi,on,60,88,1
+0,virtual,on,64,88,0
+0,midi,on,67,88,1
+2,midi,off,67,0,1
+2,virtual,off,64,0,0
+2,midi,off,60,0,1

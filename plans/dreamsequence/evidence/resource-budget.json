@@ -1,0 +1,69 @@
+{
+  "status": "Sizing model only, not an implemented or qualified port. Allowances require implementation and measurement.",
+  "firmware_commit": "5c86319357afba96be4702db153c38c930b8e22c",
+  "dreamsequence_commit": "c279ac2f43a428b52c28e191958da1eb7c3b318e",
+  "measured_baseline": {
+    "flash_image_bytes": 164464,
+    "text_section_bytes": 159044,
+    "relocate_section_bytes": 5412,
+    "bss_section_bytes": 80896,
+    "static_ram_bytes": 86308,
+    "total_ram_bytes": 98304,
+    "unallocated_ram_before_stack": 11996,
+    "configuration_bytes": 11720,
+    "normal_sequencer_project_bytes": 6214,
+    "normal_sequencer_project_slot_bytes": 6216
+  },
+  "derived_existing_storage": {
+    "second_flash_bank_bytes": 262144,
+    "used_bytes": 129164,
+    "unused_bytes": 132980,
+    "code_growth_before_second_bank_bytes": 97680
+  },
+  "song_model": {
+    "event_slots": 15360,
+    "event_record_32_bit_values_bytes": 16,
+    "full_events_32_bit_values_bytes": 245760,
+    "event_record_64_bit_serialized_values_bytes": 28,
+    "full_events_64_bit_values_bytes": 430080,
+    "custom_chord_slots": 8064,
+    "custom_chords_32_bit_masks_bytes": 32256,
+    "pattern_data_bytes": 672,
+    "full_song_32_bit_model_before_other_settings_bytes": 278688,
+    "full_song_64_bit_model_before_other_settings_bytes": 463008
+  },
+  "runtime_with_streamed_song_model": {
+    "all_pattern_grids_lengths_arranger_scale_masks": 672,
+    "three_event_step_caches_15_events_28_bytes": 1260,
+    "two_custom_chord_pattern_caches_14_degrees_16_steps_4_bytes": 1792,
+    "note_expiry_and_dedupe_timestamps_all_16_channels_128_notes": 16384,
+    "active_note_bitmap": 256,
+    "parameter_state_allowance": 2048,
+    "ui_allowance": 256,
+    "lfo_allowance_four_32_byte_states": 128,
+    "scheduler_and_temporary_work_allowance": 2048
+  },
+  "runtime_total": 24844,
+  "potential_reusable_exclusive_mode_bytes": 17580,
+  "stack_reserve_assumption_bytes": 4096,
+  "modeled_total_with_reuse_and_stack_bytes": 97668,
+  "remaining_after_modeled_total_bytes": 636,
+  "caveats": [
+    "Event16 is a representation choice, not an information theoretic minimum. It reduces numeric range/precision relative to general Lua doubles.",
+    "Event28 uses byte-serialized doubles; decoding and performing arithmetic still need implementation. Parameter metadata lives in program flash.",
+    "Compression, interning repeated events, and variable length records can reduce typical storage, but this is not a guaranteed saving for arbitrary songs.",
+    "RAM reuse requires exclusive Dreamsequence mode, cleanup of normal notes, and audited routing/reset of every mapping and sequencer call site.",
+    "Caching requires backing storage and bounded asynchronous I/O. Editing, copying and saving must preserve source semantics and crash consistency.",
+    "The runtime model covers one physical MIDI output path. It does not emulate Norns audio voices, multiple physical MIDI ports or Crow hardware.",
+    "The timer model assumes MIDI notes 0..127 and one active timer per output channel/note. Upstream player-specific identity must be reconciled when merging voices.",
+    "No peak stack usage, on-device CPU time, scan jitter or port code size has been measured.",
+    "The illustrative 24844-byte runtime total is incomplete until all refinement states are measured in plan01; it cannot establish full-port fit."
+  ],
+  "planning_refinement_unbudgeted_states": [
+    "Virtual CV/envelope player lifetimes and counts for all16 supported pairs",
+    "Full deferred-edit staging and event-editor scratch",
+    "Dirty unsaved song edits plus atomic edit/save/compaction workspace",
+    "Pending MIDI off/retrigger intents and complete scheduler jobs",
+    "Actual curve/voicing buffers, UI grouped-touch ownership and registry state"
+  ]
+}

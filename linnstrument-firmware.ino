@@ -41,6 +41,43 @@ For any questions about this, contact Roger Linn Design at support@rogerlinndesi
 #include "ls_debug.h"
 #include "ls_channelbucket.h"
 #include "ls_midi.h"
+#include "ls_format.h"
+#include "ls_font.h"
+#include "ls_ds_theory.h"
+#include "ls_ds_sequences.h"
+#include "ls_ds_generators.h"
+#include "ls_ds_clock.h"
+#include "ls_ds_midi.h"
+#include "ls_ds_indexed_note_owner.h"
+#include "ls_ds_switch_cc.h"
+#include "ls_ds_lfo.h"
+#include "ls_ds_virtual_cv.h"
+#include "ls_ds_harmonizers.h"
+#include "ls_ds_runtime.h"
+#include "ls_ds_panel.h"
+#include "ls_ds_grid.h"
+#include "ls_ds_mode.h"
+#include "ls_ds_store.h"
+#include "ls_ds_virtual_clock_queue.h"
+#include "ls_ds_virtual_clock_queue_async.h"
+#include "ls_ds_virtual_clock_ram.h"
+#include "ls_ds_pulse_time.h"
+#include "ls_ds_pulse_queue.h"
+#include "ls_ds_timed_clock.h"
+#include "ls_ds_system_beat.h"
+#include "ls_ds_timeline.h"
+#include "ls_ds_quarter_resume.h"
+#include "ls_ds_timeline_adapters.h"
+#include "ls_ds_virtual_deadline.h"
+#include "ls_ds_virtual_pulse.h"
+#include "ls_ds_virtual_clock_bus.h"
+#include "ls_ds_virtual_bank_clear.h"
+#include "ls_ds_clock_cc.h"
+#include "ls_ds_touch_queue.h"
+#include "ls_ds_touch_replay.h"
+#include "ls_ds_timeline_runtime.h"
+#include "ls_ds_panel_store.h"
+#include "ls_project_restore.h"
 
 
 /******************************************** CONSTANTS ******************************************/
@@ -438,7 +475,63 @@ struct NoteTouchMapping {
   signed char lastChannel;
   NoteEntry mapping[128][16];
 };
-NoteTouchMapping noteTouchMapping[NUMSPLITS];
+struct MidiExpressionTable {
+  byte value[16][128];
+  unsigned long moment[16][128];
+};
+struct MidiExpressionHistory {
+  MidiExpressionTable control, polyPressure;
+};
+struct DsOrdinaryWorkspace {
+  NoteTouchMapping mappings[NUMSPLITS];
+  MidiExpressionHistory expression;
+};
+struct DsWorkspace {
+  DsEngine engine;
+  DsGridState grid;
+  DsPanelState panel;
+  DsGeneratorSession session;
+  DsGeneratorSong song;
+  DsGeneratorRandom random;
+  DsGeneratorEvent generatorEvent;
+#if defined(LINN_DESKTOP) || defined(DS_INTEGRATION_RUNNER_ENABLED)
+  DsChordRotation rotation;
+#endif
+  DsEngineEventAdapter eventAdapter;
+  DsAsyncEngine asyncEngine;
+  DsVirtualCvBank virtualCv;
+  DsMidiNotes virtualNotes;
+  DsMidiOrder stockNoteOrder;
+#if defined(LINN_DESKTOP) || defined(DS_INTEGRATION_RUNNER_ENABLED)
+  DsMappedShift mappedShift;
+  DsMappedEventEdit mappedEvent;
+#endif
+  DsMappedEventGrid mappedEventGrid;
+  DsChordEditor chordEditor;
+  DsPanelScratch panelScratch;
+  DsPanelDeferredSession deferredPanel;
+  uint8_t stockEvents[DS_STOCK_PRODUCT_CAPACITY.events * DS_STOCK_EVENT_BYTES];
+  uint8_t stockChords[DS_STOCK_PRODUCT_CAPACITY.chords * DS_STOCK_CHORD_BYTES];
+};
+union DsWorkspaceArena {
+  DsOrdinaryWorkspace ordinary;
+  DsWorkspace dreamsequence;
+};
+static_assert(sizeof(DsWorkspace) <= UINT16_MAX, "DS workspace exceeds takeover cursor");
+DsWorkspaceArena dsWorkspaceArena = {{}};
+#define noteTouchMapping (dsWorkspaceArena.ordinary.mappings)
+enum DsWorkspaceOwner { DS_WORKSPACE_ORDINARY, DS_WORKSPACE_DREAMSEQUENCE, DS_WORKSPACE_RESTORING,
+  DS_WORKSPACE_RESERVED, DS_WORKSPACE_INITIALIZING };
+DsWorkspaceOwner dsWorkspaceOwner = DS_WORKSPACE_ORDINARY;
+DsMode* dsSurfaceMode = NULL;
+bool dsSurfaceDirty = false;
+uint32_t dsSurfaceLastPaint = 0;
+DsSurfacePlayback dsSurfacePlayback = DS_SURFACE_STOPPED;
+bool dsSurfaceRuntimeServicing = false;
+uint32_t dsSurfaceLastService = 0;
+bool dsOrdinarySequencerServicing = false;
+#define dsOrdinaryMappingsAvailable() (dsWorkspaceOwner == DS_WORKSPACE_ORDINARY)
+#define dsOrdinaryCleanupHasAccess() (dsWorkspaceOwner == DS_WORKSPACE_ORDINARY || dsWorkspaceOwner == DS_WORKSPACE_RESERVED)
 
 
 /**************************************** DISPLAY STATE ******************************************/
@@ -829,7 +922,7 @@ struct StepEvent {
   int getFaderNeutral(byte fader, byte split);
   boolean calculateSequencerFaderValue(boolean newVelocity);
 
-  void operator=(const StepEvent& e);
+  StepEvent& operator=(const StepEvent& e) = default;
 
   // the bit-wise arrangement is like below,
   // we can't rely on structure packing since
@@ -845,14 +938,14 @@ struct StepEvent {
 struct StepData {
   void clear();
 
-  void operator=(const StepData& d);
+  StepData& operator=(const StepData& d) = default;
   
   StepEvent events[MAX_SEQUENCER_STEP_EVENTS];  // the events for each step
 };
 struct SequencerPattern {
   void clear();
 
-  void operator=(const SequencerPattern& p);
+  SequencerPattern& operator=(const SequencerPattern& p) = default;
 
   StepData steps[MAX_SEQUENCER_STEPS];
   SequencerStepSize stepSize;             // see SequencerStepSize
@@ -923,6 +1016,20 @@ const int SETTINGS_OFFSET = PROJECTS_OFFSET + alignToByteBoundary(ALL_PROJECTS_S
 
 #define PROJECT_INDEX_OFFSET(marker, index)   (PROJECTS_OFFSET + PROJECT_VERSION_MARKER_SIZE + marker * PROJECT_INDEXES_COUNT + index)
 
+// The first half of bank 1 contains all legacy projects and settings. Keep
+// subsequent lock regions unavailable to legacy writes, including restores.
+const uint32_t LINN_DS_FLASH_BYTES = 131072u;
+#if defined(LINN_FAKE_FLASH_SIZE)
+const uint32_t LINN_FLASH_WRITE_LIMIT = LINN_FAKE_FLASH_SIZE - LINN_DS_FLASH_BYTES;
+#else
+const uint32_t LINN_FLASH_WRITE_LIMIT = IFLASH1_SIZE - LINN_DS_FLASH_BYTES;
+#endif
+const uint32_t LINN_SETTINGS_FLASH_BASE = PROJECTS_OFFSET +
+  ((PROJECT_VERSION_MARKER_SIZE + 2 * PROJECT_INDEXES_COUNT + 3) & ~3) +
+  (MAX_PROJECTS + 1) * ((sizeof(SequencerProject) + 3) & ~3);
+static_assert(LINN_SETTINGS_FLASH_BASE + sizeof(unsigned long) + 2 * sizeof(Configuration) <= LINN_FLASH_WRITE_LIMIT,
+              "legacy flash data exceeds its reserved lock regions");
+
 
 /**************************************** FIXED POINT MATH ***************************************/
 
@@ -987,7 +1094,7 @@ const int32_t FXD_CALY_FULL_UNIT = FXD_FROM_INT(127);     // range of 7-bit CC
 
 /*************************************** OTHER RUNTIME STATE *************************************/
 
-DueFlashStorage dueFlashStorage;                    // access to the persistent flash storage
+DueFlashStorage dueFlashStorage(LINN_FLASH_WRITE_LIMIT); // access to the persistent flash storage
 
 boolean setupDone = false;                          // indicates whether the setup routine is finished
 
@@ -1051,7 +1158,15 @@ boolean stopAnimation = false;                      // indicates whether animati
 int32_t fxd4CurrentTempo = FXD4_FROM_INT(120);               // the current tempo
 unsigned long midiDecimateRate = DEFAULT_MIDI_DECIMATION;    // default MIDI decimation rate
 unsigned long midiMinimumInterval = DEFAULT_MIDI_INTERVAL;   // minimum interval between sending two MIDI bytes
+#if defined(DS_NFC_NOTES_ENABLED) && !defined(DS_NFC_NOTES_LINKER_VERIFIED)
+#error DS_NFC_NOTES_ENABLED requires the dedicated NFC RAM linker section.
+#endif
+#if defined(DS_NFC_NOTES_ENABLED) && !defined(LINN_DESKTOP)
+byte lastValueMidiNotesOn[NUMSPLITS][128][16] __attribute__((section(".nfc_notes")));
+static_assert(sizeof(lastValueMidiNotesOn) == 4096, "NFC note counters must fit the dedicated region");
+#else
 byte lastValueMidiNotesOn[NUMSPLITS][128][16];               // for each split, keep track of MIDI note on to filter out note off messages that are not needed
+#endif
 int32_t fxdPitchHoldSamples[NUMSPLITS];                      // for each split the actual pitch hold duration in samples
 int32_t fxdRateXThreshold[NUMSPLITS];                        // the threshold below which the average rate of change of X is considered 'stationary' and pitch hold quantization will start to occur
 int latestNoteNumberForAutoOctave = -1;                      // keep track of the latest note number that was generated to use for auto octave switching
@@ -1116,6 +1231,15 @@ inline unsigned short calculateSensorRangeZ();
 inline unsigned short calculatePreferredPressureRange(unsigned short sensorRangeZ);
 
 /********************************************** SETUP ********************************************/
+
+#if defined(DS_NFC_NOTES_ENABLED) || defined(LINN_DESKTOP)
+void dsInitializeNfcNoteCounters() {
+#if defined(DS_NFC_NOTES_ENABLED) && !defined(LINN_DESKTOP)
+  pmc_enable_periph_clk(ID_SMC);
+#endif
+  memset(lastValueMidiNotesOn, 0, sizeof(lastValueMidiNotesOn));
+}
+#endif
 
 void reset() {
   lastReset = millis();
@@ -1301,6 +1425,10 @@ void setup() {
   /*!!*/
   //*************************************************************************************************************************************************
 
+#if defined(DS_NFC_NOTES_ENABLED)
+  dsInitializeNfcNoteCounters();
+#endif
+
   // initialize input pins for 2 foot switches
   pinMode(FOOT_SW_LEFT, INPUT_PULLUP);
   pinMode(FOOT_SW_RIGHT, INPUT_PULLUP);
@@ -1327,7 +1455,16 @@ void setup() {
 
   // perform some initialization
   initializeCalibrationSamples();
-  initializeStorage();
+  if (!initializeStorage()) {
+    operatingMode = modeFirmware;
+    pinMode(35, OUTPUT);
+    digitalWrite(35, HIGH);
+    pinMode(36, OUTPUT);
+    digitalWrite(36, HIGH);
+    clearDisplay();
+    adaptfont_draw_string(1, 0, LINNMODEL == 200 ? "FWUP" : "FWU", COLOR_RED);
+    return;
+  }
   applyConfiguration();
 
   for (byte ss=0; ss<SECRET_SWITCHES; ++ss) {
@@ -1411,7 +1548,9 @@ void setup() {
   setupDone = true;
 
   applySerialMode();
+  dsStockProductBoot();
   performContinuousTasks();
+  dsDiagnosticsInitialize();
 
   // if the promo animation was running last time the LinnStrument was on, start it up automatically
   if (Device.sleepAnimationActive) {
@@ -1423,6 +1562,13 @@ void setup() {
 /******************************* MAIN LOOP *****************************/
 
 void loop() {
+  dsStockProductService();
+#if defined(LINN_DESKTOP) || defined(DS_INTEGRATION_RUNNER_ENABLED)
+  dsIntegrationRunnerService();
+#endif
+#if defined(LINN_DESKTOP) || defined(DS_FILE_RUNNER_ENABLED)
+  dsFileRunnerService();
+#endif
   // the default musical performance mode
   if (operatingMode == modePerformance) {
     modeLoopPerformance();
@@ -1439,7 +1585,11 @@ void loop() {
 }
 
 inline void modeLoopPerformance() {
-  if (displayMode == displayReset) {                             // if reset is active, don't process any input data
+  if (dsStockProductTransitioning() ||
+      dsFileRunnerBlocksOrdinaryInput() || dsIntegrationRunnerBlocksTouch()) {
+    // The restore owns ordinary note state and the current MIDI route.
+  }
+  else if (displayMode == displayReset) {                             // if reset is active, don't process any input data
     if (calcTimeDelta(millis(), lastReset) > 3000) {             // restore normal operations three seconds after the reset started
       applySystemState();
 
@@ -1467,8 +1617,28 @@ inline void modeLoopPerformance() {
 
     if (canShortCircuit) {
       sensorCell->shouldRefreshData();                                           // immediately process this cell again without going through a full surface scan
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+      if (dsTouchCaptureBound() && dsSurfacePlayback != DS_SURFACE_FAULT) dsTouchCaptureSealScanner();
+#endif
       return;
     }
+  }
+
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+  if (dsTouchCaptureBound() && dsSurfacePlayback != DS_SURFACE_FAULT) dsTouchCaptureSealScanner();
+#endif
+  if (dsSurfaceActive()) {
+    dsFileActionsService(*dsSurfaceMode);
+    dsSurfaceRuntimeService(micros());
+    if (dsSurfaceActive() && dsSurfaceMode->stockRecords && !dsStockFileSongLocked(*dsSurfaceMode)) {
+      dsEventViewAfterService(*dsSurfaceMode);
+      dsChordEditorService(*dsSurfaceMode);
+      dsSurfaceCommitArrangerShift(*dsSurfaceMode);
+    }
+    dsSurfaceService(millis());
+#if defined(LINN_DESKTOP) || defined(DS_INTEGRATION_RUNNER_ENABLED)
+    if (dsSurfaceActive() && !dsStockFileSongLocked(*dsSurfaceMode)) dsModeServiceLiveShift(*dsSurfaceMode, micros());
+#endif
   }
 
   // When operating in low power mode, slow down the sensor scan rate in order to consume less power
@@ -1493,5 +1663,6 @@ inline void modeLoopPerformance() {
   if (SWITCH_FREERAM) debugFreeRam();                            // Turn on secret switch to display the available free RAM
 #endif
 
+  if (!cellCount) dsDiagnosticsScan();
   nextSensorCell();                                              // done-- move on to the next sensor cell
 }

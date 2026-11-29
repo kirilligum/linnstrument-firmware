@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -41,8 +42,10 @@ const (
 	settleAfterOpen = 2 * time.Second
 	// measured on a 128: about one open in four loses the port to the reset its DTR edge sets
 	// off, sometimes twice in a row, so three tries were not enough
-	sessionAttempts = 6
-	ioTimeout       = 3 * time.Second
+	sessionAttempts    = 6
+	ioTimeout          = 3 * time.Second
+	maxSerialPayload   = dueFirstFlashBank
+	serialProjectCount = 16
 )
 
 var (
@@ -158,8 +161,14 @@ func (s *Session) Close() {
 }
 
 func (s *Session) write(b []byte) error {
-	_, err := s.port.Write(b)
-	return err
+	n, err := s.port.Write(b)
+	if err != nil {
+		return err
+	}
+	if n != len(b) {
+		return io.ErrShortWrite
+	}
+	return nil
 }
 
 func (s *Session) readExact(n int) ([]byte, error) {
@@ -220,6 +229,9 @@ func (s *Session) handshake() error {
 }
 
 func (s *Session) receiveBatches(size int) ([]byte, error) {
+	if size <= 0 || size > maxSerialPayload {
+		return nil, fmt.Errorf("invalid serial payload size %d", size)
+	}
 	data := make([]byte, 0, size)
 	for len(data) < size {
 		time.Sleep(batchPause)
@@ -271,6 +283,8 @@ func (s *Session) sendBatches(data []byte) error {
 		case 'o':
 			sent += len(chunk)
 		case 'w':
+		case 'x':
+			return fmt.Errorf("batch at %d: instrument could not stage data in flash", sent)
 		default:
 			return fmt.Errorf("crc state at %d: unexpected %q", sent, state)
 		}
@@ -308,9 +322,15 @@ func (s *Session) ReadProjects() (projects [][]byte, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if count[0] != serialProjectCount {
+		return nil, fmt.Errorf("unexpected project count %d, expected %d", count[0], serialProjectCount)
+	}
 	size, err := s.readInt32()
 	if err != nil {
 		return nil, err
+	}
+	if size <= 0 || int64(size)*int64(count[0]) > maxSerialPayload {
+		return nil, fmt.Errorf("invalid project size %d for %d projects", size, count[0])
 	}
 	for p := 0; p < int(count[0]); p++ {
 		data, err := s.receiveBatches(int(size))
@@ -325,6 +345,9 @@ func (s *Session) ReadProjects() (projects [][]byte, err error) {
 // RestoreSettings sends a settings blob back. The firmware migrates older layouts itself,
 // then leaves serial mode: after this the unit is a MIDI device again.
 func (s *Session) RestoreSettings(data []byte) error {
+	if len(data) == 0 || len(data) > maxSerialPayload {
+		return fmt.Errorf("invalid settings size %d", len(data))
+	}
 	if err := s.write([]byte{'r'}); err != nil {
 		return err
 	}
@@ -344,6 +367,9 @@ func (s *Session) RestoreSettings(data []byte) error {
 }
 
 func (s *Session) RestoreProject(version byte, index int, data []byte) error {
+	if version < 9 || index < 0 || index >= serialProjectCount || len(data) == 0 || len(data) > maxSerialPayload {
+		return fmt.Errorf("invalid project version, index, or size")
+	}
 	if err := s.write([]byte{'q'}); err != nil {
 		return err
 	}

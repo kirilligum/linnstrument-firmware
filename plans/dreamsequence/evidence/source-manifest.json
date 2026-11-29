@@ -1,0 +1,293 @@
+{
+  "status": "Planning evidence; no DS implementation or qualification",
+  "recorded_date": "2026-11-03",
+  "firmware_revision": "5c86319357afba96be4702db153c38c930b8e22c",
+  "dreamsequence_revision": "c279ac2f43a428b52c28e191958da1eb7c3b318e",
+  "dreamsequence_minimum_norns": "231114",
+  "norns_helper_revision": "42961b9cf7e986933663e8e084c924e6caee3132",
+  "norns_helper_revision_note": "Norns v2.8.4, released 2024-09-11, later than the upstream minimum 231114. Fixture compatibility must be established by the harness.",
+  "upstream_files": [
+    {
+      "path": "README.md",
+      "sha256": "2d678c57bc8720ea24cbca753ecb1ee863191ff8f50cfbb2bd50ffd76337e472",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/README.md"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/LICENSE"
+    },
+    {
+      "path": "dreamsequence.lua",
+      "sha256": "597f937b6b233d3a2d5d9f16243645e8b332db1d3b867ce83d53036417b2ec39",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/dreamsequence.lua"
+    },
+    {
+      "path": "lib/crow.lua",
+      "sha256": "ba8a54281a45195ff040d99bae61915a98e7cccd653a50b3572c4945023e0833",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/crow.lua"
+    },
+    {
+      "path": "lib/dashboards.lua",
+      "sha256": "0f152a5b456cc0de14b6e48362bec8a5e522d2813499def180aef039d7b9e4bd",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/dashboards.lua"
+    },
+    {
+      "path": "lib/divisions.lua",
+      "sha256": "146924c2c948187397912adc6084c53b4d43e3f873b88b04d663c166d1a33cb7",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/divisions.lua"
+    },
+    {
+      "path": "lib/events.lua",
+      "sha256": "5536f594465a578b211caa08d1f5aba22fe9d85c4ab6cebc77ece11c52d3e65a",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/events.lua"
+    },
+    {
+      "path": "lib/functions.lua",
+      "sha256": "67dd13c3d4017ac485a138bb2bd5eaeb974a002cf58442464e3c606f0bf50dc4",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/functions.lua"
+    },
+    {
+      "path": "lib/generator.lua",
+      "sha256": "0a770b1409f82e6b653f4fa8af3f3a5d3b54e1801ca92d58ee91d8e1c6f004b7",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/generator.lua"
+    },
+    {
+      "path": "lib/glyphs.lua",
+      "sha256": "39231ab0335c3234643d3dc0fe2eccb11ac635948fa34434c203e6c6b08f6b53",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/glyphs.lua"
+    },
+    {
+      "path": "lib/includes.lua",
+      "sha256": "78e662fbd594d73faa8797719caac018b6fa1c70e397518fa1cdceb374d60c69",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/includes.lua"
+    },
+    {
+      "path": "lib/lattice.lua",
+      "sha256": "ec38f0b1e4b0c57579caae1ea022f61ef5227fd6495f5f021cca68283962c9c9",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/lattice.lua"
+    },
+    {
+      "path": "lib/midi.lua",
+      "sha256": "a45aa3fb98f1e9905896bd60a8cb423b99c336b6254af8482d28d9065aefb575",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/midi.lua"
+    },
+    {
+      "path": "lib/nb/lib/nb.lua",
+      "sha256": "d7a59b315a9a2ad9ece0ef378b32458a19fbcde2df54f14cd8a7c2664a3c4437",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/nb/lib/nb.lua"
+    },
+    {
+      "path": "lib/nb/lib/player.lua",
+      "sha256": "91a96ece7276f2e1f19f44f7dd11eba4a7a07a9d66bd81cfae66a370443b021b",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/nb/lib/player.lua"
+    },
+    {
+      "path": "lib/nb/nb.lua",
+      "sha256": "601946a22b74a400c74764101a833504cc5a85df8317b1376bd6545e942c60ed",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/nb/nb.lua"
+    },
+    {
+      "path": "lib/theory.lua",
+      "sha256": "c45f62c11529a14fce0a3edb75a0f0f850801f8502b2d3dd1d6d25a374bfa5ae",
+      "url": "https://github.com/dstroud/dreamsequence/blob/c279ac2f43a428b52c28e191958da1eb7c3b318e/lib/theory.lua"
+    }
+  ],
+  "baseline_source_files": [
+    {
+      "path": "linnstrument-firmware.ino",
+      "sha256": "4263f9d2d4dffabecd6d22ba8d1f18df81a11bad6b006ba0f15c09f9740d01f2"
+    },
+    {
+      "path": "ls_arpeggiator.ino",
+      "sha256": "6bdc61e5fa62820558dcbb7c08deabfd073f36c4e901a1acc2afc2d9729d7b64"
+    },
+    {
+      "path": "ls_calibration.ino",
+      "sha256": "a754bdca9ae5d6af1d7eb52cc318ed1743e71cb20e63e31c3276bc90e7944fe9"
+    },
+    {
+      "path": "ls_clock.ino",
+      "sha256": "ecf47dba5a5c978e962849a10fab9c39a480de7fd40b1cdc28cf8bdf95ba594d"
+    },
+    {
+      "path": "ls_displayModes.ino",
+      "sha256": "8b7e07bfa874c7d18cc9f7c43386bdbbb80f4cf3bfdb83f07d357231554b6509"
+    },
+    {
+      "path": "ls_extstorage.ino",
+      "sha256": "fe99936dac8ac050217d5cd21d76cc1f70a6ff32cb874c2f0ddb094e228dd2cf"
+    },
+    {
+      "path": "ls_faders.ino",
+      "sha256": "9276f2d3b94944d4b2457dddb139764b591ac865cba95cd877bed8b36d46d958"
+    },
+    {
+      "path": "ls_font.ino",
+      "sha256": "ac31780b99843391081c960bf93e20a72b9b17c18e54df655c005c807acb7012"
+    },
+    {
+      "path": "ls_handleTouches.ino",
+      "sha256": "b186e19dfe2d473e741e191d1d20b8711133a00b2fd62944df36fa25668c44ff"
+    },
+    {
+      "path": "ls_leds.ino",
+      "sha256": "7f3acbc68ee41af3a52e03602afb2352a8212be3c5473d13c922c4c5e1719d73"
+    },
+    {
+      "path": "ls_lowRow.ino",
+      "sha256": "82a44dd30f3613b0e89f0d04978f15815a553a4845b8b88afa2017b037e2c63e"
+    },
+    {
+      "path": "ls_midi.ino",
+      "sha256": "d188b53fa7abb88349102d4dafed6499f8d0f6287f4de1552886288f9a80c513"
+    },
+    {
+      "path": "ls_midiLights.ino",
+      "sha256": "ccc43c5ef9b07736c662f3238f9571f93d085935dc5dd12acbc20e2628b0e2a3"
+    },
+    {
+      "path": "ls_noteTouchMapping.ino",
+      "sha256": "1143650ae3948cc0a3d2669130ad2c1b1a833a141b167484e47c30dcaa491193"
+    },
+    {
+      "path": "ls_numericDataChange.ino",
+      "sha256": "5501476576edc3281658ebd4ee38de7db0c3ce83456b425008654bde2d526e0f"
+    },
+    {
+      "path": "ls_playbook.ino",
+      "sha256": "f1ed2975fb63f23a8e73de68db27040e02cf8be82ba6af089ce5ef97f8e4c480"
+    },
+    {
+      "path": "ls_promo.ino",
+      "sha256": "dfb998789ad0a7ecd7f55af7f5f8ca212ecd59cd16c57f8c6dc3904a0fb24d40"
+    },
+    {
+      "path": "ls_rtos.ino",
+      "sha256": "4a28bb075ded88279ae120acdcc2716121ada0b79eadd532ef994129c4d2a20f"
+    },
+    {
+      "path": "ls_sensor.ino",
+      "sha256": "197d617a6117b0b9b51d44c91b3cf4c12c8e7bfb80dfe76a7cd401e878c1219b"
+    },
+    {
+      "path": "ls_sequencer.ino",
+      "sha256": "a941cf2fea82230b2a986a8ecde071f834f850613c48b6a7ed3e91cbf6acdbbf"
+    },
+    {
+      "path": "ls_serial.ino",
+      "sha256": "4e12e0fce3a89c97d68528b916587632c9595b819a18e7a5005fae3472656a58"
+    },
+    {
+      "path": "ls_settings.ino",
+      "sha256": "a6b1b9fa490e0d3a3c38249634a0355ee6f7966bfffd33493be7ae1d660f6d9c"
+    },
+    {
+      "path": "ls_switches.ino",
+      "sha256": "30e62eec6fabec3c307ebcb16d88421a6f45993c2a7bf5b6ca9d56d82fd13379"
+    },
+    {
+      "path": "ls_test.ino",
+      "sha256": "decd5c8bf908745fef3470133b76012bb932f82dcc8fe363cda533a77a7a5cca"
+    },
+    {
+      "path": "ls_touchInfo.ino",
+      "sha256": "fd163fd04c5bc286f51c16b22b117bcf1ff3165b6806ca419b1c4bc9508c6a0d"
+    },
+    {
+      "path": "ls_touchanim.ino",
+      "sha256": "e9135df4691615a553b0b03b0b5d2b8affac834dfca4652c497d37182b40fd5d"
+    }
+  ],
+  "norns_helper_files": [
+    {
+      "path": "matron/src/clocks/clock_scheduler.c",
+      "sha256": "39a46c987efe65963eb593e34461248532d3fd205c12d274c674133320a7187b",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/matron/src/clocks/clock_scheduler.c"
+    },
+    {
+      "path": "lua/lib/util.lua",
+      "sha256": "896e9bafd64ba82a6b3d8e92deccad4db8531c8af53898de41c30f14d377d50e",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/lib/util.lua"
+    },
+    {
+      "path": "lua/lib/er.lua",
+      "sha256": "8b515c5f1a5d13801600431633c30c3e2342c6e4183a73fbe1d649539d9f5327",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/lib/er.lua"
+    },
+    {
+      "path": "lua/lib/tabutil.lua",
+      "sha256": "bccc25af39c22261402e1536310b1223318bf9e9332802f6b58c15f931c35cc2",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/lib/tabutil.lua"
+    },
+    {
+      "path": "lua/lib/musicutil.lua",
+      "sha256": "231b01f5e52636191a5434b6fd8ee367fe7f891adae734760ce8b4465fa89901",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/lib/musicutil.lua"
+    },
+    {
+      "path": "lua/core/clock.lua",
+      "sha256": "60791d2c61655a6bbb853a5e65134d3a45fb294eafc908424abd0a93333da19c",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/clock.lua"
+    },
+    {
+      "path": "lua/core/controlspec.lua",
+      "sha256": "715baa59d8d4e85d5321f9fd6e016a229355b05537192e806c2d77368d6256ff",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/controlspec.lua"
+    },
+    {
+      "path": "lua/core/paramset.lua",
+      "sha256": "99162c77c4aca9821d0e52b4d849ebb0c269ba354772afca2cf791a22c5117bf",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/paramset.lua"
+    },
+    {
+      "path": "lua/core/params/binary.lua",
+      "sha256": "30f472449bee4e0a5bb10c9898272880a8767a6d0a63ca4a14814daf32fe8969",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/params/binary.lua"
+    },
+    {
+      "path": "lua/core/params/number.lua",
+      "sha256": "e176abee7351405a6babd1a02fd01c6ff6b0e782645ba8eb55d2df43f4bf70a4",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/params/number.lua"
+    },
+    {
+      "path": "lua/core/params/option.lua",
+      "sha256": "d54b5a3eec449a4afb290d43e6d003c40768510f2fa9cd495bf1ac194092118c",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/params/option.lua"
+    },
+    {
+      "path": "lua/core/params/taper.lua",
+      "sha256": "09ab95b5a3b56b26af763cf1202a4f90865ea3c219ed96d1882f55eef6e96c19",
+      "url": "https://github.com/monome/norns/blob/42961b9cf7e986933663e8e084c924e6caee3132/lua/core/params/taper.lua"
+    }
+  ],
+  "crow_helper_revision": "4ca8b7d1b6ad8d07b368bcf18244054a5de0747c",
+  "crow_helper_revision_note": "Latest main-branch commit before the pinned Dreamsequence revision date; compatibility with the Crow firmware a user actually ran is not established.",
+  "crow_helper_files": [
+    {
+      "path": "LICENSE.txt",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "url": "https://github.com/monome/crow/blob/4ca8b7d1b6ad8d07b368bcf18244054a5de0747c/LICENSE.txt"
+    },
+    {
+      "path": "lib/shapes.c",
+      "sha256": "9caa807f1e29d086e3d89183ef4cf9c6a71f48edb8f5963c1bab60b29ec4d5c4",
+      "url": "https://github.com/monome/crow/blob/4ca8b7d1b6ad8d07b368bcf18244054a5de0747c/lib/shapes.c"
+    },
+    {
+      "path": "lib/slopes.c",
+      "sha256": "7e65f41d4872982db67d5690d08ae79e08da7ffc6ae731be73a240770a8da0da",
+      "url": "https://github.com/monome/crow/blob/4ca8b7d1b6ad8d07b368bcf18244054a5de0747c/lib/slopes.c"
+    },
+    {
+      "path": "lua/output.lua",
+      "sha256": "d3f5dc47f471db50fc00e8cf4f3f102f1175f6e12e5543d7e840cf762c869a5c",
+      "url": "https://github.com/monome/crow/blob/4ca8b7d1b6ad8d07b368bcf18244054a5de0747c/lua/output.lua"
+    },
+    {
+      "path": "lua/asllib.lua",
+      "sha256": "53f0eb5e79128e96b696c4c44960b33c5f0820717d595c6f14764de98a1bf290",
+      "url": "https://github.com/monome/crow/blob/4ca8b7d1b6ad8d07b368bcf18244054a5de0747c/lua/asllib.lua"
+    }
+  ]
+}

@@ -41,6 +41,26 @@ TEST(calibration_y_is_monotonic_across_the_band) {
   CHECK(previous > first);
 }
 
+TEST(calibration_y_control_column_uses_first_playing_column) {
+  const byte models[] = {128, 200};
+  for (byte model : models) {
+    linn::reset(model);
+    // Distinct neighbors expose accidental extrapolation from column zero.
+    Device.calCols[1][3].minY = 1000;
+    Device.calCols[1][3].maxY = 1254;
+    Device.calCols[1][3].fxdRatio = FXD_DIV(FXD_FROM_INT(254), FXD_CALY_FULL_UNIT);
+    linn::select(1, 3);
+    short minY = Device.calCols[0][3].minY;
+    short maxY = Device.calCols[0][3].maxY;
+    short midpoint = (minY + maxY) / 2;
+    int expected = calculateCalibratedY(midpoint);
+    linn::select(0, 3);
+    CHECK_EQ(calculateCalibratedY(minY), 0);
+    CHECK_EQ(calculateCalibratedY(maxY), 127);
+    CHECK_EQ(calculateCalibratedY(midpoint), expected);
+  }
+}
+
 // Each column has a reference position; the default calibration maps the reading the
 // uncalibrated sensor gives at that position onto it, with a slope close to one.
 // The 128 has six calibration columns, not nine: its rightmost column maps through the sixth one
@@ -65,6 +85,13 @@ TEST(calibration_x_defaults_map_the_expected_reading_to_the_reference) {
   short measured = FXD_TO_INT(calculateDefaultMeasuredX(5));
   CHECK_NEAR(calculateCalibratedX(measured), reference, 3);
   CHECK_NEAR(calculateCalibratedX(measured + 60), reference + 60, 10);
+}
+
+TEST(calibration_left_border_reference_is_defined_for_both_models) {
+  linn::reset(200);
+  CHECK_EQ(calculateReferenceX(0), -19280);
+  linn::reset(128);
+  CHECK_EQ(calculateReferenceX(0), -17840);
 }
 
 TEST(calibration_impossible_x_needs_a_calibrated_instrument) {

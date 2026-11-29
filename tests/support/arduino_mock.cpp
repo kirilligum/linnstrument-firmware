@@ -31,6 +31,7 @@ static int pins[128];
 static std::vector<uint8_t> serialOut;
 static unsigned long pendingOut = 0;
 static unsigned long lastOutDrain = 0;
+static bool serialTransmitterBusy = false;
 static std::deque<uint8_t> serialIn;
 
 // The sketch addresses a cell and an axis through two bytes to the sensor's shift registers
@@ -53,6 +54,7 @@ void reset() {
   serialOut.clear();
   pendingOut = 0;
   lastOutDrain = 0;
+  serialTransmitterBusy = false;
   serialIn.clear();
   memset(sensorX, 0, sizeof(sensorX));
   memset(sensorY, 0, sizeof(sensorY));
@@ -82,6 +84,8 @@ void setSerialSink(SerialSink sink) { serialSink = sink; }
 std::vector<uint8_t> serialOutput() { return serialOut; }
 std::string serialOutputText() { return std::string(serialOut.begin(), serialOut.end()); }
 void clearSerialOutput() { serialOut.clear(); }
+void setSerialTransmitterBusy(bool busy) { serialTransmitterBusy = busy; }
+bool serialTransmitterIdle() { return !serialTransmitterBusy; }
 
 void feedSerial(const uint8_t* data, size_t length) {
   std::lock_guard<std::mutex> guard(serialInLock);
@@ -202,15 +206,53 @@ uint8_t SPIClass::transfer(uint8_t pin, uint8_t data, uint8_t mode) {
   return 0;
 }
 
-DueFlashStorage::DueFlashStorage() { erase(); }
-void DueFlashStorage::erase() { memset(storage, 0xFF, sizeof(storage)); }
+DueFlashStorage::DueFlashStorage(uint32_t writableBytes) {
+  writeLimit = writableBytes <= LINN_FAKE_FLASH_SIZE ? writableBytes : LINN_FAKE_FLASH_SIZE;
+  erase();
+}
+void DueFlashStorage::erase() {
+  memset(storage, 0xFF, sizeof(storage));
+  writesBeforeFailure = -1;
+  failurePrefix = 0;
+  corruptSuccess = false;
+}
+void DueFlashStorage::failWriteAfter(int successfulWrites, uint32_t prefixBytes) {
+  writesBeforeFailure = successfulWrites;
+  failurePrefix = prefixBytes;
+  corruptSuccess = false;
+}
+void DueFlashStorage::corruptWriteAfter(int successfulWrites) {
+  writesBeforeFailure = successfulWrites;
+  corruptSuccess = true;
+}
 byte DueFlashStorage::read(uint32_t address) { return storage[address % LINN_FAKE_FLASH_SIZE]; }
 byte* DueFlashStorage::readAddress(uint32_t address) { return storage + (address % LINN_FAKE_FLASH_SIZE); }
 boolean DueFlashStorage::write(uint32_t address, byte value) {
-  storage[address % LINN_FAKE_FLASH_SIZE] = value;
-  return true;
+  if (!dueFlashWritableRange(writeLimit, address, 1)) return false;
+  return program(address, &value, 1);
 }
 boolean DueFlashStorage::write(uint32_t address, byte* data, uint32_t length) {
+  if (!data || (address & 3u) || !dueFlashWritableRange(writeLimit, address, length)) return false;
+  return program(address, data, length);
+}
+boolean DueFlashStorage::writeReservedPage(uint32_t address, const byte* data) {
+  if (!data || !dueFlashReservedPage(writeLimit, LINN_FAKE_FLASH_SIZE, address)) return false;
+  memset(storage + address, 0xff, DUE_FLASH_PAGE_BYTES);
+  return program(address, data, DUE_FLASH_PAGE_BYTES);
+}
+boolean DueFlashStorage::program(uint32_t address, const byte* data, uint32_t length) {
+  if (writesBeforeFailure == 0) {
+    writesBeforeFailure = -1;
+    if (corruptSuccess) {
+      for (uint32_t i = 0; i < length; ++i) storage[address + i] = data[i];
+      storage[address] ^= 1;
+      return true;
+    }
+    uint32_t prefix = failurePrefix < length ? failurePrefix : length;
+    for (uint32_t i = 0; i < prefix; ++i) storage[address + i] = data[i];
+    return false;
+  }
+  if (writesBeforeFailure > 0) --writesBeforeFailure;
   for (uint32_t i = 0; i < length; ++i) storage[(address + i) % LINN_FAKE_FLASH_SIZE] = data[i];
   return true;
 }

@@ -15,8 +15,8 @@ limitations under the License.
 */
 // User Firmware Mode as documented in user_firmware_mode.md: every claim there has a check here.
 
-static void enterUserFirmwareMode() {
-  linn::reset();
+static void enterUserFirmwareMode(byte model = 200) {
+  linn::reset(model);
   linn::midiInNrpn(245, 1, 0);
   linn::settle();
   linn::drainMidi();
@@ -174,6 +174,35 @@ TEST(ufm_control_column_is_note_0_except_the_global_settings_row) {
   linn::press(0, GLOBAL_SETTINGS_ROW, 2000, 2000, 400);
   linn::release(0, GLOBAL_SETTINGS_ROW);
   CHECK_EQ(drained().size(), 0);
+}
+
+TEST(ufm_expression_works_at_both_column_edges) {
+  const byte models[] = {128, 200};
+  for (byte model : models) {
+    enterUserFirmwareMode(model);
+    linn::midiIn({0xB3, 10, 1});
+    linn::midiIn({0xB3, 12, 1});
+    CHECK(userFirmwareXActive[3]);
+    const byte columns[] = {0, byte(NUMCOLS - 1)};
+    for (byte col : columns) {
+      linn::press(col, 3, 2000, 2000, 400);
+      const std::vector<uint8_t> on = drained();
+      CHECK_EQ(countStatus(on, 0x90), 1);
+      host::advanceMicros(20000);
+      linn::hold(col, 3, 2200, 2000, 700);
+      const std::vector<uint8_t> expression = drained();
+      const bool playingColumn = col != 0;
+      const byte xLsb[] = {0xb3, byte(col + 32)};
+      const byte xMsb[] = {0xb3, col};
+      const byte pressure[] = {0xa3, col};
+      CHECK_EQ(std::search(expression.begin(), expression.end(), xLsb, xLsb + 2) != expression.end(), playingColumn);
+      CHECK_EQ(std::search(expression.begin(), expression.end(), xMsb, xMsb + 2) != expression.end(), playingColumn);
+      CHECK_EQ(std::search(expression.begin(), expression.end(), pressure, pressure + 2) != expression.end(), playingColumn);
+      linn::release(col, 3);
+      std::vector<uint8_t> out = drained();
+      CHECK_EQ(countStatus(out, 0x80), 1);
+    }
+  }
 }
 
 TEST(ufm_global_settings_panel_still_opens) {

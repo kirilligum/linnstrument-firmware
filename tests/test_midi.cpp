@@ -15,6 +15,48 @@ limitations under the License.
 */
 // MIDI output framing and NRPN handling.
 
+TEST(midi_nfc_counter_initialization_clears_all_notes_only) {
+  linn::reset();
+  memset(lastValueMidiNotesOn, 0xa5, sizeof(lastValueMidiNotesOn));
+  MidiExpressionHistory& expression = *midiExpressionHistory();
+  expression.control.value[0][0] = 42;
+  dsInitializeNfcNoteCounters();
+  for (byte split = 0; split < NUMSPLITS; ++split)
+    for (byte note = 0; note < 128; ++note)
+      for (byte channel = 0; channel < 16; ++channel)
+        CHECK_EQ(lastValueMidiNotesOn[split][note][channel], 0);
+  CHECK_EQ(expression.control.value[0][0], 42);
+}
+
+TEST(midi_input_running_status_and_interleaved_realtime) {
+  linn::reset();
+  Device.midiThrough = true;
+  linn::midiIn({0x92, 60, 0xf8, 100, 61, 0xfe, 90, 0xc3, 4, 5});
+  linn::drainMidi();
+  const std::vector<uint8_t> expected = {0xf8, 0x92, 60, 100, 0xfe, 0x92, 61, 90, 0xc3, 4, 0xc3, 5};
+  CHECK(host::serialOutput() == expected);
+}
+
+TEST(midi_input_system_common_cancels_running_status) {
+  linn::reset();
+  Device.midiThrough = true;
+  linn::midiIn({0x90, 60, 100, 0xf2, 1, 2, 61, 90});
+  linn::drainMidi();
+  const std::vector<uint8_t> expected = {0x90, 60, 100, 0xf2, 1, 2};
+  CHECK(host::serialOutput() == expected);
+}
+
+TEST(midi_input_realtime_preserves_sysex_and_song_position) {
+  linn::reset();
+  Device.midiThrough = true;
+  linn::midiIn({0xf2, 1, 0, 0xf8});
+  CHECK(receivedSongPositionPointer);
+  linn::midiIn({0xf0, 0x7d, 0xf8, 1, 0xf7});
+  linn::drainMidi();
+  const std::vector<uint8_t> expected = {0xf0, 0x7d, 1, 0xf7, 0xf2, 1, 0, 0xf8, 0xf8};
+  CHECK(host::serialOutput() == expected);
+}
+
 TEST(midi_note_on_leaves_as_three_bytes) {
   linn::reset();
   queueMidiMessage(MIDINoteOn, 60, 100, 2);
@@ -119,4 +161,105 @@ TEST(nrpn_query_answers_with_the_value_and_a_null_rpn) {
     CHECK_EQ(out[13], 101);
     CHECK_EQ(out[16], 100);
   }
+}
+TEST(midi_note_on_rejected_by_full_queue_does_not_change_count) {
+  linn::reset();
+  midiMessagesDropped = 0;
+  for (int i = 0; i < 1023; ++i) queueMidiMessage(MIDIControlChange, 7, 1, 0);
+  midiSendNoteOn(LEFT, 60, 100, 1);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 0);
+  CHECK_EQ(midiMessagesDropped, 1);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  midiSendNoteOff(LEFT, 60, 1);
+  linn::drainMidi();
+  CHECK(host::serialOutput().empty());
+}
+
+TEST(midi_note_off_rejected_by_full_queue_retains_count_for_retry) {
+  linn::reset();
+  midiMessagesDropped = 0;
+  midiSendNoteOn(LEFT, 60, 100, 1);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  for (int i = 0; i < 1023; ++i) queueMidiMessage(MIDIControlChange, 7, 1, 0);
+  midiSendNoteOff(LEFT, 60, 1);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 1);
+  CHECK_EQ(midiMessagesDropped, 1);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  midiSendNoteOff(LEFT, 60, 1);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 0);
+  linn::drainMidi();
+  const uint8_t expected[] = {0x80, 60, 64};
+  std::vector<uint8_t> output = host::serialOutput();
+  CHECK_EQ(output.size(), sizeof(expected));
+  for (size_t i = 0; i < output.size() && i < sizeof(expected); ++i) CHECK_EQ(output[i], expected[i]);
+}
+
+TEST(midi_velocity_note_off_rejected_by_full_queue_retains_count_for_retry) {
+  linn::reset();
+  midiMessagesDropped = 0;
+  midiSendNoteOn(RIGHT, 127, 100, 16);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  for (int i = 0; i < 1023; ++i) queueMidiMessage(MIDIControlChange, 7, 1, 0);
+  midiSendNoteOffWithVelocity(RIGHT, 127, 27, 16);
+  CHECK_EQ(lastValueMidiNotesOn[RIGHT][127][15], 1);
+  CHECK_EQ(midiMessagesDropped, 1);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  midiSendNoteOffWithVelocity(RIGHT, 127, 27, 16);
+  CHECK_EQ(lastValueMidiNotesOn[RIGHT][127][15], 0);
+  linn::drainMidi();
+  const uint8_t expected[] = {0x8f, 127, 27};
+  std::vector<uint8_t> output = host::serialOutput();
+  CHECK_EQ(output.size(), sizeof(expected));
+  for (size_t i = 0; i < output.size() && i < sizeof(expected); ++i) CHECK_EQ(output[i], expected[i]);
+}
+
+TEST(midi_note_on_saturation_never_wraps_active_count) {
+  linn::reset();
+  midiMessagesDropped = 0;
+  lastValueMidiNotesOn[LEFT][60][0] = 255;
+  midiSendNoteOn(LEFT, 60, 100, 1);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 255);
+  CHECK_EQ(midiMessagesDropped, 1);
+  CHECK(midiQueueIsEmpty());
+  midiSendNoteOff(LEFT, 60, 1);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 254);
+}
+TEST(midi_expression_reset_preserves_active_notes_on_both_splits) {
+  linn::reset();
+  midiSendNoteOn(LEFT, 60, 100, 1);
+  midiSendNoteOn(RIGHT, 72, 100, 16);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  preResetMidiExpression(LEFT);
+  CHECK_EQ(lastValueMidiNotesOn[LEFT][60][0], 1);
+  CHECK_EQ(lastValueMidiNotesOn[RIGHT][72][15], 1);
+  linn::drainMidi();
+  host::clearSerialOutput();
+  midiSendNoteOff(LEFT, 60, 1);
+  midiSendNoteOff(RIGHT, 72, 16);
+  linn::drainMidi();
+  const uint8_t expected[] = {0x80, 60, 64, 0x8f, 72, 64};
+  std::vector<uint8_t> output = host::serialOutput();
+  CHECK_EQ(output.size(), sizeof(expected));
+  for (size_t i = 0; i < output.size() && i < sizeof(expected); ++i) CHECK_EQ(output[i], expected[i]);
+}
+
+TEST(midi_firmware_update_early_boot_does_not_touch_note_counters) {
+  linn::reset();
+  setupDone = false;
+  host::setPin(38, HIGH);
+  host::setSensor(0, 0, 0, 0, 1200);
+  memset(lastValueMidiNotesOn, 0xa5, sizeof(lastValueMidiNotesOn));
+  setup();
+  CHECK_EQ(operatingMode, modeFirmware);
+  CHECK(!setupDone);
+  for (unsigned i = 0; i < 8; ++i) loop();
+  const byte* counters = reinterpret_cast<const byte*>(&lastValueMidiNotesOn);
+  for (unsigned i = 0; i < sizeof(lastValueMidiNotesOn); ++i)
+    CHECK_EQ(counters[i], 0xa5);
 }

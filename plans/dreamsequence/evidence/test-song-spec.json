@@ -1,0 +1,63 @@
+{
+  "status": "Native base, event and modulation songs verified on the stock desktop firmware. Physical acceptance pending.",
+  "name": "DS acceptance song 01",
+  "primary_synth": "Dreadbox Nymphes",
+  "secondary_synth": "Beetlecrab Audio Vector",
+  "transport": {
+    "bpm": 120,
+    "meter": "4/4",
+    "clock_source": "internal",
+    "initial_connection": "DIN MIDI"
+  },
+  "scale": "A natural minor",
+  "random_seed": 1,
+  "chord_step": "one bar",
+  "chord_patterns": {
+    "A": [
+      "i",
+      "VI",
+      "III",
+      "VII"
+    ],
+    "B": [
+      "i",
+      "iv",
+      "VI",
+      "VII"
+    ],
+    "C": [
+      "VI",
+      "III",
+      "iv",
+      "VII"
+    ],
+    "D": [
+      "i",
+      "VII",
+      "VI",
+      "i"
+    ]
+  },
+  "arranger": [
+    "A",
+    "B",
+    "A",
+    "C",
+    "D"
+  ],
+  "streams": {
+    "chord": "triads, at most 3 held notes",
+    "seq1": "monophonic triad-root bass, column 1 on each quarter",
+    "seq2": "monophonic triad arpeggio, columns 1,2,3,2 repeated in eighth notes",
+    "seq3": "monophonic scale melody, columns 1,2,3,4 in quarter notes; muted when LFO harmonizer takes this role"
+  },
+  "note_budget": "At most 6 simultaneous held MIDI notes in musical demo; release tails depend on synth patch. Stress tests are separate.",
+  "modulation": "Two eight-second triangle LFOs control Seq1 dynamics and channel 1 CC 74. A bar-synced sample-and-hold source with seed 3 replaces Seq3 through the auto-rest virtual CV harmonizer.",
+  "events": "Six step-one Set events over segments 2\u20135. The additional 75 percent inversion trace consumes stock draws 20 and 93.",
+  "expected_evidence": "Captured notes, CCs and timing plus reference-model output; required Dreadbox Nymphes audition after authorized installation and optional separate Beetlecrab Audio Vector trial",
+  "native_files": [
+    "base.ldsq",
+    "events.ldsq",
+    "modulation.ldsq"
+  ]
+}

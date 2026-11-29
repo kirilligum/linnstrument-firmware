@@ -32,6 +32,7 @@ unsigned long lastTapTempo = 0;
 #define MICROS_PER_MINUTE 60000000UL
 
 void initializeArpeggiator() {
+  if (!dsOrdinaryMappingsAvailable()) return;
   randomSeed(analogRead(0));
 
   for (byte split = 0; split < NUMSPLITS; ++split) {
@@ -69,6 +70,7 @@ void disableTemporaryArpeggiator() {
 }
 
 void handleArpeggiatorNoteOff(byte split, byte notenum, byte channel) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   // handle replay all differently since it plays multiple notes simultaneously
   if (Global.arpDirection == ArpReplayAll) {
     if (playingArpNote[split] != -1) {
@@ -100,6 +102,7 @@ void turnArpeggiatorOff(byte split) {
 }
 
 void sendArpeggiatorStepMidiOff(byte split) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   if (playingArpNote[split] != -1) {
     if (Global.arpDirection == ArpReplayAll) {
       if (noteTouchMapping[split].noteCount > 0) {
@@ -159,6 +162,7 @@ inline void checkAdvanceArpeggiatorForSplit(byte split) {
 }
 
 void advanceArpeggiatorForSplit(byte split) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   signed char arpNote = -1;
   signed char arpChannel = -1;
 

@@ -792,6 +792,7 @@ void paintPerSplitDisplay(byte side) {
   if (Split[side].sequencer)  {
     setLed(14, 4, Split[side].colorMain, cellOn);
   }
+  if (dsModeSelectorAvailable()) setLed(14, 3, COLOR_CYAN, cellOn);
 
   // set "show split" led
   paintShowSplitSelection(side);
@@ -1415,7 +1416,7 @@ void paintNumericDataDisplay(byte color, short value, short offset, boolean cond
     pos = 0;
   }
 
-  snprintf(str, sizeof(str), format, value);
+  lsFormat(str, sizeof(str), format, value);
   if (condensed) {
     condfont_draw_string(pos+offset, 0, str, color, false);
   }
@@ -1444,7 +1445,7 @@ void paintNoteDataDisplay(byte color, short noteNumber, short offset) {
     default: format = "%d"; break;
   }
 
-  snprintf(str, sizeof(str), format, int(noteNumber/12) - 2);
+  lsFormat(str, sizeof(str), format, int(noteNumber/12) - 2);
   condfont_draw_string(offset, 0, str, color, false);
 }
 
@@ -1856,7 +1857,7 @@ void paintGlobalSettingsDisplay() {
     byte color = Split[LEFT].colorMain;
     char str[4];
     const char* format = "%3d";
-    snprintf(str, sizeof(str), format, FXD4_TO_INT(fxd4CurrentTempo));
+    lsFormat(str, sizeof(str), format, FXD4_TO_INT(fxd4CurrentTempo));
     tinyfont_draw_string(0, 4, str, color);
   }
 

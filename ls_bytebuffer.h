@@ -53,8 +53,11 @@ public:
 
   // one byte always stays unused, so a full buffer never looks empty
   boolean hasRoom(unsigned int count) const {
-    unsigned int used = write_ >= read_ ? (unsigned int)(write_ - read_) : Size - (unsigned int)(read_ - write_);
-    return Size - used - 1 >= count;
+    return Size - used() - 1 >= count;
+  }
+
+  unsigned int used() const {
+    return write_ >= read_ ? (unsigned int)(write_ - read_) : Size - (unsigned int)(read_ - write_);
   }
 
 private:

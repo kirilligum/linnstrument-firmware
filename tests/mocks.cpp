@@ -16,6 +16,9 @@ limitations under the License.
 // Helpers that know the firmware's internals, included into the test translation unit after the
 // sketch so they can reach every global and function directly.
 
+#include <new>
+#include "support/ds_simulation_reset.h"
+
 namespace linn {
 
 void reset(byte model = 200);
@@ -59,6 +62,7 @@ void midiInNrpn(int parameter, int value, byte channel) {
 
 // One pass of the scan loop for a cell, the dispatch modeLoopPerformance() does.
 void scan(byte col, byte row) {
+  dsStockProductService();
   select(col, row);
   sensorCell->shouldRefreshData();
   TouchState previous = sensorCell->touched;
@@ -108,7 +112,16 @@ void release(byte col, byte row) {
   host::setSensor(col, row, 0, 0, 0);
   for (int i = 0; i < 4; ++i) {
     scan(col, row);
-    host::advanceMicros(30000);
+    if (dsSurfaceMode == &dsStockProduct.mode) {
+      // Keep the scanner service running during the synthetic release debounce.
+      for (byte ms = 0; ms < 30; ++ms) {
+        dsStockProductService();
+        dsSurfaceRuntimeService(micros());
+        handlePendingMidi(micros());
+        host::advanceMicros(1000);
+      }
+    }
+    else host::advanceMicros(30000);
   }
 }
 
@@ -116,6 +129,7 @@ void release(byte col, byte row) {
 // Follows the order of setup() in linnstrument-firmware.ino, minus the flash boot logic.
 void reset(byte model) {
   host::reset();
+  dsResetSimulationState();
   dueFlashStorage.erase();
   // nothing of the previous test's settings may survive, not even the calibration columns a
   // 128 never initialises
@@ -155,6 +169,9 @@ void reset(byte model) {
   midiTextFont = 2;
   midiCellColCC = 0;
   midiCellRowCC = 0;
+  memset(midiMessage, 0, sizeof(midiMessage));
+  midiMessageBytes = midiMessageIndex = midiRunningStatus = 0;
+  midiSysExLength = -1;
   // a unit always has a project with a tempo; the clock divides by it on the continuous tasks
   Project.tempo = 120;
   fxd4CurrentTempo = FXD4_FROM_INT(120);

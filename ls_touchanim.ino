@@ -132,8 +132,10 @@ void touchAnimLed(byte col, byte row, byte color, CellDisplay disp) {
 }
 
 void drawTouchedAnimation(byte col, byte row, CellDisplay disp, signed char state) {
+  const SplitSettings& split = Split[getSplitOf(col)];
+  const byte mode = split.playedTouchMode;
   byte state_max = 5;
-  switch (Split[getSplitOf(col)].playedTouchMode) {
+  switch (mode) {
     case playedTargets:
       state_max = max(max(row, NUMROWS-row), max(col, NUMCOLS-col)) + 1;
       break;
@@ -167,20 +169,10 @@ void drawTouchedAnimation(byte col, byte row, CellDisplay disp, signed char stat
   if (state >= 0 && state < state_max) {
     touchAnimationLastState[col][row] = state;
 
-    byte color = Split[getSplitOf(col)].colorPlayed;
-    switch (Split[getSplitOf(col)].playedTouchMode) {
+    byte color = split.colorPlayed;
+    switch (mode) {
       case playedSparkles:
-        if (disp == cellOff) {
-          for (int c = max(col - state, 0); c <= min(col + state, NUMCOLS); ++c) {
-            touchAnimLed(c, row + state, color, disp);
-            touchAnimLed(c, row - state, color, disp);
-          }
-          for (int r = max(row - state, 0); r <= min(row + state, NUMROWS); ++r) {
-            touchAnimLed(col + state, r, color, disp);
-            touchAnimLed(col - state, r, color, disp);
-          }
-        }
-        else {
+        if (disp != cellOff) {
           int c1 = random(max(col - state, 0), min(col + state, NUMCOLS) + 1);
           touchAnimLed(c1, row + state, color, disp);
           int c2 = random(max(col - state, 0), min(col + state, NUMCOLS) + 1);
@@ -189,8 +181,9 @@ void drawTouchedAnimation(byte col, byte row, CellDisplay disp, signed char stat
           touchAnimLed(col + state, r1, color, disp);
           int r2 = random(max(row - state, 0), min(row + state, NUMROWS) + 1);
           touchAnimLed(col - state, r2, color, disp);
+          break;
         }
-        break;
+        // Fall through to clear all possible sparkle positions.
       case playedSquares:
         for (int c = max(col - state, 0); c <= min(col + state, NUMCOLS); ++c) {
           touchAnimLed(c, row + state, color, disp);
@@ -232,128 +225,50 @@ void drawTouchedAnimation(byte col, byte row, CellDisplay disp, signed char stat
           touchAnimLed(col - state, r, color, disp);
         }
         break;
-      case playedCircles:
-        switch (state) {
-          case 1:
-            touchAnimLed(col, row + state, color, disp);
-            touchAnimLed(col, row - state, color, disp);
-            touchAnimLed(col - state, row, color, disp);
-            touchAnimLed(col + state, row, color, disp);
-            break;
-          case 2:
-            touchAnimLed(col - 1, row + state, color, disp);
-            touchAnimLed(col + 0, row + state, color, disp);
-            touchAnimLed(col + 1, row + state, color, disp);
-            touchAnimLed(col - 1, row - state, color, disp);
-            touchAnimLed(col + 0, row - state, color, disp);
-            touchAnimLed(col + 1, row - state, color, disp);
-            touchAnimLed(col - state, row - 1, color, disp);
-            touchAnimLed(col - state, row + 0, color, disp);
-            touchAnimLed(col - state, row + 1, color, disp);
-            touchAnimLed(col + state, row - 1, color, disp);
-            touchAnimLed(col + state, row + 0, color, disp);
-            touchAnimLed(col + state, row + 1, color, disp);
-            break;
-          case 3:
-            touchAnimLed(col - 2, row + state - 1, color, disp);
-            touchAnimLed(col - 1, row + state, color, disp);
-            touchAnimLed(col + 0, row + state, color, disp);
-            touchAnimLed(col + 1, row + state, color, disp);
-            touchAnimLed(col + 2, row + state - 1, color, disp);
-            touchAnimLed(col - 2, row - state + 1, color, disp);
-            touchAnimLed(col - 1, row - state, color, disp);
-            touchAnimLed(col + 0, row - state, color, disp);
-            touchAnimLed(col + 1, row - state, color, disp);
-            touchAnimLed(col + 2, row - state + 1, color, disp);
-            touchAnimLed(col - state, row - 1, color, disp);
-            touchAnimLed(col - state, row + 0, color, disp);
-            touchAnimLed(col - state, row + 1, color, disp);
-            touchAnimLed(col + state, row - 1, color, disp);
-            touchAnimLed(col + state, row + 0, color, disp);
-            touchAnimLed(col + state, row + 1, color, disp);
-            break;
-          case 4:
-            touchAnimLed(col - 3, row + state - 1, color, disp);
-            touchAnimLed(col - 2, row + state - 1, color, disp);
-            touchAnimLed(col - 1, row + state, color, disp);
-            touchAnimLed(col + 0, row + state, color, disp);
-            touchAnimLed(col + 1, row + state, color, disp);
-            touchAnimLed(col + 2, row + state - 1, color, disp);
-            touchAnimLed(col + 3, row + state - 1, color, disp);
-            touchAnimLed(col - 3, row - state + 1, color, disp);
-            touchAnimLed(col - 2, row - state + 1, color, disp);
-            touchAnimLed(col - 1, row - state, color, disp);
-            touchAnimLed(col + 0, row - state, color, disp);
-            touchAnimLed(col + 1, row - state, color, disp);
-            touchAnimLed(col + 2, row - state + 1, color, disp);
-            touchAnimLed(col + 3, row - state + 1, color, disp);
-            touchAnimLed(col - state + 1, row - 2, color, disp);
-            touchAnimLed(col - state, row - 1, color, disp);
-            touchAnimLed(col - state, row + 0, color, disp);
-            touchAnimLed(col - state, row + 1, color, disp);
-            touchAnimLed(col - state + 1, row + 2, color, disp);
-            touchAnimLed(col + state - 1, row - 2, color, disp);
-            touchAnimLed(col + state, row - 1, color, disp);
-            touchAnimLed(col + state, row + 0, color, disp);
-            touchAnimLed(col + state, row + 1, color, disp);
-            touchAnimLed(col + state - 1, row + 2, color, disp);
-            break;
+      case playedCircles: {
+        if (!state) break;
+        for (int offset = 1 - state; offset < state; ++offset) {
+          const int edge = state - (abs(offset) > 1);
+          touchAnimLed(col + offset, row + edge, color, disp);
+          touchAnimLed(col + offset, row - edge, color, disp);
+        }
+        const int side = state / 2;
+        for (int offset = -side; offset <= side; ++offset) {
+          const int edge = state - (abs(offset) > 1);
+          touchAnimLed(col - edge, row + offset, color, disp);
+          touchAnimLed(col + edge, row + offset, color, disp);
         }
         break;
+      }
+      case playedStars:
+        if (state % 2 == 0) {
+          const int half = state / 2;
+          touchAnimLed(col - half, row + half, color, disp);
+          touchAnimLed(col + half, row - half, color, disp);
+          touchAnimLed(col - half, row - half, color, disp);
+          touchAnimLed(col + half, row + half, color, disp);
+          break;
+        }
+        // Fall through for the odd frames.
       case playedCrosses:
         touchAnimLed(col, row + state, color, disp);
         touchAnimLed(col, row - state, color, disp);
         touchAnimLed(col - state, row, color, disp);
         touchAnimLed(col + state, row, color, disp);
         break;
-      case playedStars:
-        if (state % 2 == 1) {
-          touchAnimLed(col, row + state, color, disp);
-          touchAnimLed(col, row - state, color, disp);
-          touchAnimLed(col - state, row, color, disp);
-          touchAnimLed(col + state, row, color, disp);
-        }
-        else {
-          int half_state =  state / 2;
-          touchAnimLed(col - half_state, row + half_state, color, disp);
-          touchAnimLed(col + half_state, row - half_state, color, disp);
-          touchAnimLed(col - half_state, row - half_state, color, disp);
-          touchAnimLed(col + half_state, row + half_state, color, disp);
-        }
-        break;
       case playedTargets:
-        for (int r = row + state; r < NUMROWS; ++r) {
-          touchAnimLed(col, r, color, disp);
-        }
-        for (int r = row - state; r >= 0; --r) {
-          touchAnimLed(col, r, color, disp);
-        }
-        for (int c = col - state; c >= 0; --c) {
-          touchAnimLed(c, row, color, disp);
-        }
-        for (int c = col + state; c < NUMCOLS; ++c) {
-          touchAnimLed(c, row, color, disp);
-        }
-        break;
       case playedUp:
-        for (int r = row + state; r < NUMROWS; ++r) {
-          touchAnimLed(col, r, color, disp);
-        }
-        break;
       case playedDown:
-        for (int r = row - state; r >= 0; --r) {
-          touchAnimLed(col, r, color, disp);
-        }
-        break;
       case playedLeft:
-        for (int c = col - state; c >= 0; --c) {
-          touchAnimLed(c, row, color, disp);
-        }
-        break;
       case playedRight:
-        for (int c = col + state; c < NUMCOLS; ++c) {
-          touchAnimLed(c, row, color, disp);
-        }
+        if (mode == playedTargets || mode == playedUp)
+          for (int r = row + state; r < NUMROWS; ++r) touchAnimLed(col, r, color, disp);
+        if (mode == playedTargets || mode == playedDown)
+          for (int r = row - state; r >= 0; --r) touchAnimLed(col, r, color, disp);
+        if (mode == playedTargets || mode == playedLeft)
+          for (int c = col - state; c >= 0; --c) touchAnimLed(c, row, color, disp);
+        if (mode == playedTargets || mode == playedRight)
+          for (int c = col + state; c < NUMCOLS; ++c) touchAnimLed(c, row, color, disp);
         break;
       case playedOrbits:
         switch (state % 4) {

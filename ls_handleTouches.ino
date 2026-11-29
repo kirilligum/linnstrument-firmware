@@ -55,6 +55,7 @@ void cellTouched(byte col, byte row, TouchState state) {
 #define TRANSFER_SLIDE_PROXIMITY 100
 
 byte countTouchesForMidiChannel(byte split, byte col, byte row) {
+  if (!dsOrdinaryMappingsAvailable()) return 0;
   if (!cell(col, row).hasNote()) {
     return 0;
   }
@@ -66,7 +67,8 @@ const int32_t PENDING_RELEASE_RATE_X = FXD_FROM_INT(5);
 
 boolean potentialSlideTransferCandidate(byte col) {
   if (controlModeActive) return false;
-  if (col < 1) return false;
+  if (col < 1 || col >= NUMCOLS) return false;
+  if (cell(col, sensorRow).touched == ignoredCell) return false;
   if (userFirmwareActive) {
     if (!userFirmwareSlideMode[sensorRow]) return false;
   }
@@ -107,6 +109,7 @@ boolean hasImpossibleX() {             // checks whether the calibrated X is out
 }
 
 void transferFromSameRowCell(byte col) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   TouchInfo* fromCell = &cell(col, sensorRow);
 
   sensorCell->lastTouch = fromCell->lastTouch;
@@ -158,6 +161,7 @@ void transferFromSameRowCell(byte col) {
 }
 
 void transferToSameRowCell(byte col) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   TouchInfo* toCell = &cell(col, sensorRow);
   
   toCell->lastTouch = sensorCell->lastTouch;
@@ -418,6 +422,37 @@ boolean handleNewTouch() {
 
   cellTouched(touchedCell);                                 // mark this cell as touched
 
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+  if (sensorCol > 0 && dsTouchCaptureFaulted()) {
+    cellTouched(ignoredCell);
+    return false;
+  }
+  if (sensorCol > 0 && displayMode == displayNormal && dsTouchCaptureBound() && !dsSurfaceActive()) {
+    dsTouchCaptureSensor(DS_TOUCH_DOWN, micros(), millis());
+    cellTouched(ignoredCell);
+    return false;
+  }
+#endif
+  if (sensorCol > 0 && displayMode == displayNormal && dsSurfaceActive()) {
+    if (Device.serialMode || userFirmwareActive || controlModeActive) {
+      cellTouched(ignoredCell);
+      return false;
+    }
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+    if (dsTouchCaptureBound()) {
+      if (dsFileRunnerBlocksOrdinaryInput() || dsIntegrationRunnerBlocksTouch()) {
+        cellTouched(ignoredCell);
+        return false;
+      }
+      if (!dsTouchCaptureSensor(DS_TOUCH_DOWN, micros(), millis())) cellTouched(ignoredCell);
+    }
+    else dsSurfaceDown();
+#else
+    dsSurfaceDown();
+#endif
+    return false;
+  }
+
   // if it's a command button, handle it
   if (sensorCol == 0) {
     if (controlModeActive) {
@@ -461,6 +496,10 @@ boolean handleNewTouch() {
       case displayNormal:                                            // it's normal performance mode
       case displayVolume:                                            // it's a volume change
 
+        if (!dsOrdinaryMappingsAvailable()) {
+          cellTouched(ignoredCell);
+          break;
+        }
         // check if the new touch could be an ongoing slide to the right
         if (potentialSlideTransferCandidate(sensorCol-1)) {
           handleSlideTransferCandidate(sensorCol-1);
@@ -717,6 +756,24 @@ void handleNonPlayingTouch() {
 // Called when a cell is held, in order to read X, Y or Z movements and send MIDI messages as appropriate
 // Returns a flag to indicate if the performance loop can be short-circuited
 boolean handleXYZupdate() {
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+  if (sensorCol > 0 && dsTouchCaptureFaulted()) return false;
+#endif
+  if (sensorCol > 0 && displayMode == displayNormal && dsSurfaceActive()) {
+    if (!Device.serialMode && !userFirmwareActive && !controlModeActive) {
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+      if (dsTouchCaptureBound()) {
+        if (dsTouchCaptureOwns(sensorCol, sensorRow) &&
+            dsPanelKeyAt(LINNMODEL, sensorCol, sensorRow) == DS_PANEL_STRIP)
+          dsTouchCaptureSensor(DS_TOUCH_MOVE, micros(), millis());
+      }
+      else dsSurfaceMove();
+#else
+      dsSurfaceMove();
+#endif
+    }
+    return false;
+  }
   // if the touch is in the control buttons column, ignore it
   if (sensorCol == 0 &&
      // except for user firmware mode where only the global settings button is ignored for continuous updates
@@ -795,6 +852,8 @@ boolean handleXYZupdate() {
     }
     return false;
   }
+
+  if (!dsOrdinaryMappingsAvailable()) return false;
 
   DEBUGPRINT((2,"handleXYZupdate"));
   DEBUGPRINT((2," col="));DEBUGPRINT((2,(int)sensorCol));
@@ -1045,7 +1104,7 @@ boolean handleXYZupdate() {
 
         // when the legato switch is pressed and this is the only new touch in the split,
         // release all the latched notes after the new note on message
-        if (isSwitchLegatoPressed(sensorSplit) && !hasOtherTouchInSplit(sensorSplit)) {
+        if (dsOrdinaryMappingsAvailable() && isSwitchLegatoPressed(sensorSplit) && !hasOtherTouchInSplit(sensorSplit)) {
           noteTouchMapping[sensorSplit].releaseLatched();
         }
       }
@@ -1202,6 +1261,7 @@ boolean isStrummingSplit(byte split) {
 }
 
 void prepareNewNote(signed char notenum) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   byte channel = takeChannel(sensorSplit, sensorRow);
   sensorCell->note = notenum;
   sensorCell->channel = channel;
@@ -1246,6 +1306,7 @@ void prepareNewNote(signed char notenum) {
 }
 
 void sendNewNote() {
+  if (!dsOrdinaryMappingsAvailable()) return;
   if (!isArpeggiatorEnabled(sensorSplit)) {
     // if we've switched from pitch X enabled to pitch X disabled and the last
     // pitch bend value was not neutral, reset it first to prevent skewed pitches
@@ -1331,10 +1392,10 @@ unsigned short handleZExpression() {
 
   // handle pressure transition between adjacent cells if they are not playing their own note
   unsigned short adjacentZ = 0;
-  if (cell(sensorCol-1, sensorRow).currentRawZ && !cell(sensorCol-1, sensorRow).hasNote()) {
+  if (sensorCol > 0 && cell(sensorCol-1, sensorRow).currentRawZ && !cell(sensorCol-1, sensorRow).hasNote()) {
     adjacentZ = cell(sensorCol-1, sensorRow).currentRawZ;
   }
-  else if (cell(sensorCol+1, sensorRow).currentRawZ && !cell(sensorCol+1, sensorRow).hasNote()) {
+  else if (sensorCol+1 < NUMCOLS && cell(sensorCol+1, sensorRow).currentRawZ && !cell(sensorCol+1, sensorRow).hasNote()) {
     adjacentZ = cell(sensorCol+1, sensorRow).currentRawZ;
   }
   // the adjacent Z value is added the active cell's pressure to make
@@ -1376,10 +1437,10 @@ short handleXExpression() {
 
   // determine if a slide transfer is in progress and which column it is with
   short transferCol = 0;
-  if (cell(sensorCol-1, sensorRow).touched == transferCell) {
+  if (sensorCol > 0 && cell(sensorCol-1, sensorRow).touched == transferCell) {
     transferCol = sensorCol-1;
   }
-  else if (cell(sensorCol+1, sensorRow).touched == transferCell) {
+  else if (sensorCol+1 < NUMCOLS && cell(sensorCol+1, sensorRow).touched == transferCell) {
     transferCol = sensorCol+1;
   }
 
@@ -1691,8 +1752,27 @@ void handleTouchRelease() {
   // mark this cell as no longer touched
   cellTouched(untouchedCell);
 
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+  if (sensorCol > 0 && dsTouchCaptureOwns(sensorCol, sensorRow)) {
+    dsTouchCaptureSensor(DS_TOUCH_UP, micros(), millis());
+    postTouchRelease();
+    return;
+  }
+#endif
+
   if (wasIgnored ||
       displayMode == displaySleep) {
+    postTouchRelease();
+    return;
+  }
+
+  if (sensorCol > 0 && dsSurfaceActive() &&
+      (displayMode == displayNormal || dsSurfaceOwns(sensorCol, sensorRow))) {
+#if defined(LINN_DESKTOP) || defined(DS_ORDERED_CAPTURE_ENABLED)
+    if (!dsTouchCaptureBound()) dsSurfaceRelease();
+#else
+    dsSurfaceRelease();
+#endif
     postTouchRelease();
     return;
   }
@@ -1745,7 +1825,7 @@ void handleTouchRelease() {
   else if (isLowRow()) {
     lowRowStop();
   }
-  else if (sensorCell->hasNote()) {
+  else if (sensorCell->hasNote() && dsOrdinaryMappingsAvailable()) {
 
     // reset the pressure when the note is released and that setting is active
     if (Split[sensorSplit].sendZ && isZExpressiveCell()) {
@@ -1862,49 +1942,25 @@ void handleOpenStringsRelease() {
 byte CELLCOUNT = MAX_CELLCOUNT;
 byte SCANNED_CELLS[MAX_CELLCOUNT][2];
 
-// Columns and rows are scanned in non-sequential order to minimize sensor crosstalk
-const byte SCANNED_CELLS_200[MAX_CELLCOUNT][2] = {
-  {0, 0},
-  {3, 4}, {7, 1}, {10, 5}, {13, 2}, {17, 6}, {20, 3}, {24, 7}, {1, 4}, {4, 0}, {8, 5}, {11, 1}, {14, 6}, {18, 2}, {21, 7}, {25, 3}, {2, 0}, {5, 4}, {9, 1}, {12, 5}, {15, 2}, {19, 6}, {22, 3}, {6, 7}, {16, 4}, {23, 0},
-  {3, 0}, {7, 5}, {10, 1}, {13, 6}, {17, 2}, {20, 7}, {24, 3}, {1, 0}, {4, 4}, {8, 1}, {11, 5}, {14, 2}, {18, 6}, {21, 3}, {25, 7}, {2, 4}, {5, 0}, {9, 5}, {12, 1}, {15, 6}, {19, 2}, {22, 7}, {6, 3}, {16, 0}, {23, 4},
-  {3, 5}, {7, 2}, {10, 6}, {13, 3}, {17, 7}, {20, 4}, {24, 0}, {1, 5}, {4, 1}, {8, 6}, {11, 2}, {14, 7}, {18, 3}, {21, 0}, {25, 4}, {2, 1}, {5, 5}, {9, 2}, {12, 6}, {15, 3}, {19, 7}, {22, 4}, {6, 0}, {16, 5}, {23, 1},
-  {3, 1}, {7, 6}, {10, 2}, {13, 7}, {17, 3}, {20, 0}, {24, 4}, {1, 1}, {4, 5}, {8, 2}, {11, 6}, {14, 3}, {18, 7}, {21, 4}, {25, 0}, {2, 5}, {5, 1}, {9, 6}, {12, 2}, {15, 7}, {19, 3}, {22, 0}, {6, 4}, {16, 1}, {23, 5},
-  {3, 6}, {7, 3}, {10, 7}, {13, 4}, {17, 0}, {20, 5}, {24, 1}, {1, 6}, {4, 2}, {8, 7}, {11, 3}, {14, 0}, {18, 4}, {21, 1}, {25, 5}, {2, 2}, {5, 6}, {9, 3}, {12, 7}, {15, 4}, {19, 0}, {22, 5}, {6, 1}, {16, 6}, {23, 2},
-  {3, 2}, {7, 7}, {10, 3}, {13, 0}, {17, 4}, {20, 1}, {24, 5}, {1, 2}, {4, 6}, {8, 3}, {11, 7}, {14, 4}, {18, 0}, {21, 5}, {25, 1}, {2, 6}, {5, 2}, {9, 7}, {12, 3}, {15, 0}, {19, 4}, {22, 1}, {6, 5}, {16, 2}, {23, 6},
-  {3, 7}, {7, 4}, {10, 0}, {13, 5}, {17, 1}, {20, 6}, {24, 2}, {1, 7}, {4, 3}, {8, 0}, {11, 4}, {14, 1}, {18, 5}, {21, 2}, {25, 6}, {2, 3}, {5, 7}, {9, 4}, {12, 0}, {15, 5}, {19, 1}, {22, 6}, {6, 2}, {16, 7}, {23, 3},
-  {3, 3}, {7, 0}, {10, 4}, {13, 1}, {17, 5}, {20, 2}, {24, 6}, {1, 3}, {4, 7}, {8, 4}, {11, 0}, {14, 5}, {18, 1}, {21, 6}, {25, 2}, {2, 7}, {5, 3}, {9, 0}, {12, 4}, {15, 1}, {19, 5}, {22, 2}, {6, 6}, {16, 3}, {23, 7}
-};
-const byte SCANNED_CELLS_128[MAX_CELLCOUNT][2] = {
-  {0, 0},
-  {3, 4}, {7, 1}, {10, 5}, {13, 2}, {1, 4}, {4, 0}, {8, 5}, {11, 1}, {14, 6}, {2, 0}, {5, 4}, {9, 1}, {12, 5}, {15, 2}, {6, 7}, {16, 4},
-  {3, 0}, {7, 5}, {10, 1}, {13, 6}, {1, 0}, {4, 4}, {8, 1}, {11, 5}, {14, 2}, {2, 4}, {5, 0}, {9, 5}, {12, 1}, {15, 6}, {6, 3}, {16, 0},
-  {3, 5}, {7, 2}, {10, 6}, {13, 3}, {1, 5}, {4, 1}, {8, 6}, {11, 2}, {14, 7}, {2, 1}, {5, 5}, {9, 2}, {12, 6}, {15, 3}, {6, 0}, {16, 5},
-  {3, 1}, {7, 6}, {10, 2}, {13, 7}, {1, 1}, {4, 5}, {8, 2}, {11, 6}, {14, 3}, {2, 5}, {5, 1}, {9, 6}, {12, 2}, {15, 7}, {6, 4}, {16, 1},
-  {3, 6}, {7, 3}, {10, 7}, {13, 4}, {1, 6}, {4, 2}, {8, 7}, {11, 3}, {14, 0}, {2, 2}, {5, 6}, {9, 3}, {12, 7}, {15, 4}, {6, 1}, {16, 6},
-  {3, 2}, {7, 7}, {10, 3}, {13, 0}, {1, 2}, {4, 6}, {8, 3}, {11, 7}, {14, 4}, {2, 6}, {5, 2}, {9, 7}, {12, 3}, {15, 0}, {6, 5}, {16, 2},
-  {3, 7}, {7, 4}, {10, 0}, {13, 5}, {1, 7}, {4, 3}, {8, 0}, {11, 4}, {14, 1}, {2, 3}, {5, 7}, {9, 4}, {12, 0}, {15, 5}, {6, 2}, {16, 7},
-  {3, 3}, {7, 0}, {10, 4}, {13, 1}, {1, 3}, {4, 7}, {8, 4}, {11, 0}, {14, 5}, {2, 7}, {5, 3}, {9, 0}, {12, 4}, {15, 1}, {6, 6}, {16, 3},
-  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 
-  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 
-  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 
-  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}
+// Both models use the same first pass. The 128 omits columns beyond its surface.
+static const byte firstScanPass[][2] = {
+  {3, 4}, {7, 1}, {10, 5}, {13, 2}, {17, 6}, {20, 3}, {24, 7}, {1, 4}, {4, 0}, {8, 5}, {11, 1}, {14, 6}, {18, 2},
+  {21, 7}, {25, 3}, {2, 0}, {5, 4}, {9, 1}, {12, 5}, {15, 2}, {19, 6}, {22, 3}, {6, 7}, {16, 4}, {23, 0}
 };
 
 void initializeTouchHandling() {
-  if (LINNMODEL == 200) {
-    CELLCOUNT = 201;
-    for (byte i = 0; i < MAX_CELLCOUNT; ++i) {
-      SCANNED_CELLS[i][0] = SCANNED_CELLS_200[i][0];
-      SCANNED_CELLS[i][1] = SCANNED_CELLS_200[i][1];
+  static const byte rowOffsets[] = {0, 4, 1, 5, 2, 6, 3, 7};
+  SCANNED_CELLS[0][0] = SCANNED_CELLS[0][1] = 0;
+  byte count = 1;
+  for (byte offset : rowOffsets) {
+    for (const auto& coordinate : firstScanPass) {
+      if (coordinate[0] >= NUMCOLS) continue;
+      SCANNED_CELLS[count][0] = coordinate[0];
+      SCANNED_CELLS[count][1] = (coordinate[1] + offset) & 7u;
+      ++count;
     }
   }
-  else if (LINNMODEL == 128) {
-    CELLCOUNT = 129;
-    for (byte i = 0; i < MAX_CELLCOUNT; ++i) {
-      SCANNED_CELLS[i][0] = SCANNED_CELLS_128[i][0];
-      SCANNED_CELLS[i][1] = SCANNED_CELLS_128[i][1];
-    }
-  }
+  CELLCOUNT = count;
 }
 
 inline void nextSensorCell() {

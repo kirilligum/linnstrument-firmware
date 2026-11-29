@@ -312,8 +312,11 @@ inline void setSequencerSongPositionPointer(unsigned spp) {
 }
 
 inline void checkAdvanceSequencer() {
+  if (!dsOrdinaryMappingsAvailable() || dsOrdinarySequencerServicing) return;
+  dsOrdinarySequencerServicing = true;
   seqState[LEFT].advanceSequencer();
   seqState[RIGHT].advanceSequencer();
+  dsOrdinarySequencerServicing = false;
 }
 
 boolean sequencerFlashTempoOn() {
@@ -337,6 +340,7 @@ boolean isSequencerEditing() {
 }
 
 void setSplitSequencerEnabled(byte split, boolean flag) {
+  if (flag && !dsOrdinaryMappingsAvailable()) return;
   if (!flag && Split[split].sequencer) {
     seqState[split].turnOff(true);
   }
@@ -1607,16 +1611,6 @@ void SequencerPattern::clear() {
   }
 }
 
-void SequencerPattern::operator=(const SequencerPattern& p) {
-  for (byte s = 0; s < MAX_SEQUENCER_STEPS; ++s) {
-    steps[s] = p.steps[s];
-  }
-  stepSize = p.stepSize;
-  sequencerDirection = p.sequencerDirection;
-  loopScreen = p.loopScreen;
-  swing = p.swing;
-  length = p.length;
-}
 
 
 //
@@ -1629,11 +1623,6 @@ void StepData::clear() {
   }
 }
 
-void StepData::operator=(const StepData& d) {
-  for (byte e = 0; e < MAX_SEQUENCER_STEP_EVENTS; ++e) {
-    events[e] = d.events[e];
-  }
-}
 
 
 //
@@ -1648,9 +1637,6 @@ void StepEvent::clear() {
   memset(data, 0, 6);
 }
 
-void StepEvent::operator=(const StepEvent& e) {
-  memcpy(data, e.data, 6);
-}
 
 void StepEvent::setNewEvent(byte note, byte velocity, unsigned short duration, byte timbre, byte row) {
   clear();
@@ -1878,6 +1864,7 @@ boolean StepEventState::isActive() {
 }
 
 void StepEventState::sendNoteOn(StepEvent& event, byte splitNum) {
+  if (!dsOrdinaryMappingsAvailable()) return;
   if (isActive()) {
     sendNoteOff();
   }
@@ -2117,7 +2104,7 @@ void StepSequencerState::handleStepEditingRelease(int noteNum, byte stepNum) {
 }
 
 void StepSequencerState::turnOn() {
-  if (!Split[split].sequencer) {
+  if (!Split[split].sequencer || !dsOrdinaryMappingsAvailable()) {
     return;
   }
 

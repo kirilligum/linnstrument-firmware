@@ -900,6 +900,28 @@ struct ConfigurationV16 {
   PresetSettingsV11 preset[NUMPRESETS];
   SequencerProject project;
 };
+
+// Every supported historic serial restore must fit before reserved flash.
+#define CHECK_LEGACY_RESTORE_FITS(VERSION) \
+  static_assert(sizeof(ConfigurationV##VERSION) <= LINN_FLASH_WRITE_LIMIT - LINN_SETTINGS_FLASH_BASE, \
+                "legacy configuration exceeds the writable flash region")
+CHECK_LEGACY_RESTORE_FITS(1);
+CHECK_LEGACY_RESTORE_FITS(2);
+CHECK_LEGACY_RESTORE_FITS(3);
+CHECK_LEGACY_RESTORE_FITS(4);
+CHECK_LEGACY_RESTORE_FITS(5);
+CHECK_LEGACY_RESTORE_FITS(6);
+CHECK_LEGACY_RESTORE_FITS(7);
+CHECK_LEGACY_RESTORE_FITS(8);
+CHECK_LEGACY_RESTORE_FITS(9);
+CHECK_LEGACY_RESTORE_FITS(10);
+CHECK_LEGACY_RESTORE_FITS(11);
+CHECK_LEGACY_RESTORE_FITS(12);
+CHECK_LEGACY_RESTORE_FITS(13);
+CHECK_LEGACY_RESTORE_FITS(14);
+CHECK_LEGACY_RESTORE_FITS(15);
+CHECK_LEGACY_RESTORE_FITS(16);
+#undef CHECK_LEGACY_RESTORE_FITS
 /*************************************************************************************************/
 
 boolean upgradeConfigurationSettings(int32_t confSize, byte* buff2) {
@@ -1037,31 +1059,12 @@ boolean upgradeConfigurationSettings(int32_t confSize, byte* buff2) {
   return result;
 }
 
-void copyCalibrationV1(CalibrationX (*calRowsTarget)[MAXCOLS+1][4], CalibrationX (*calRowsSource)[MAXCOLS+1][4], CalibrationY (*calColsTarget)[9][MAXROWS], CalibrationYV1 (*calColsSource)[9][MAXROWS]) {
-  for (int i = 0; i < MAXCOLS+1; ++i) {
-    for (int j = 0; j < 4; ++j) {
-      (*calRowsTarget)[i][j].fxdMeasuredX = (*calRowsSource)[i][j].fxdMeasuredX;
-      (*calRowsTarget)[i][j].fxdReferenceX = (*calRowsSource)[i][j].fxdReferenceX;
-      (*calRowsTarget)[i][j].fxdRatio = (*calRowsSource)[i][j].fxdRatio;
-    }
-  }
-  for (int i = 0; i < 9; ++i) {
-    for (int j = 0; j < MAXROWS; ++j) {
-      (*calColsTarget)[i][j].minY = min(max((*calColsSource)[i][j].minY, 0), 4095);
-      (*calColsTarget)[i][j].maxY = min(max((*calColsSource)[i][j].maxY, 0), 4095);
-      (*calColsTarget)[i][j].fxdRatio = (*calColsSource)[i][j].fxdRatio;
-    }
-  }
-}
-
-void copyCalibrationV2(CalibrationX (*calRowsTarget)[MAXCOLS+1][4], CalibrationX (*calRowsSource)[MAXCOLS+1][4], CalibrationY (*calColsTarget)[9][MAXROWS], CalibrationY (*calColsSource)[9][MAXROWS]) {
-  for (int i = 0; i < MAXCOLS+1; ++i) {
-    for (int j = 0; j < 4; ++j) {
-      (*calRowsTarget)[i][j].fxdMeasuredX = (*calRowsSource)[i][j].fxdMeasuredX;
-      (*calRowsTarget)[i][j].fxdReferenceX = (*calRowsSource)[i][j].fxdReferenceX;
-      (*calRowsTarget)[i][j].fxdRatio = (*calRowsSource)[i][j].fxdRatio;
-    }
-  }
+template <typename StoredY>
+static void copyCalibration(CalibrationX (*calRowsTarget)[MAXCOLS+1][4],
+                            CalibrationX (*calRowsSource)[MAXCOLS+1][4],
+                            CalibrationY (*calColsTarget)[9][MAXROWS],
+                            StoredY (*calColsSource)[9][MAXROWS]) {
+  memcpy(calRowsTarget, calRowsSource, sizeof(*calRowsTarget));
   for (int i = 0; i < 9; ++i) {
     for (int j = 0; j < MAXROWS; ++j) {
       (*calColsTarget)[i][j].minY = min(max((*calColsSource)[i][j].minY, 0), 4095);
@@ -1073,7 +1076,6 @@ void copyCalibrationV2(CalibrationX (*calRowsTarget)[MAXCOLS+1][4], CalibrationX
 
 void copyAudienceMessages(char (*target)[16][31], char (*source)[16][31]) {
   for (byte msg = 0; msg < 16; ++msg) {
-    memset((*target)[msg], '\0', 31);
     strncpy((*target)[msg], (*source)[msg], 30);
     (*target)[msg][30] = '\0';
   }
@@ -1101,7 +1103,7 @@ void copyConfigurationV1(void* target, void* source) {
   GlobalSettingsV1* g = &(s->global);
 
   t->device.version = g->version;
-  copyCalibrationV1(&(t->device.calRows), &(g->calRows), &(t->device.calCols), &(g->calCols));
+  copyCalibration(&(t->device.calRows), &(g->calRows), &(t->device.calCols), &(g->calCols));
   t->device.calibrated = g->calibrated;
   t->device.sensorRangeZ = g->sensorRangeZ;
   setPromoAnimation(&t->device, g->promoAnimationAtStartup);
@@ -1187,7 +1189,7 @@ void copyConfigurationV2(void* target, void* source) {
   ConfigurationV2* s = (ConfigurationV2*)source;
 
   t->device.version = s->device.version;
-  copyCalibrationV1(&(t->device.calRows), &(s->device.calRows), &(t->device.calCols), &(s->device.calCols));
+  copyCalibration(&(t->device.calRows), &(s->device.calRows), &(t->device.calCols), &(s->device.calCols));
   t->device.calibrated = s->device.calibrated;
   t->device.sensorRangeZ = s->device.sensorRangeZ;
   setPromoAnimation(&t->device, s->device.promoAnimationAtStartup);
@@ -1296,7 +1298,7 @@ void copyConfigurationV3(void* target, void* source) {
   ConfigurationV3* s = (ConfigurationV3*)source;
 
   t->device.version = s->device.version;
-  copyCalibrationV1(&(t->device.calRows), &(s->device.calRows), &(t->device.calCols), &(s->device.calCols));
+  copyCalibration(&(t->device.calRows), &(s->device.calRows), &(t->device.calCols), &(s->device.calCols));
   t->device.calibrated = s->device.calibrated;
   t->device.sensorRangeZ = s->device.sensorRangeZ;
   setPromoAnimation(&t->device, s->device.promoAnimationAtStartup);
@@ -1367,7 +1369,7 @@ void copyDeviceSettingsV4(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV1(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->sensorRangeZ = s->sensorRangeZ;
   setPromoAnimation(t, s->promoAnimationAtStartup);
@@ -1381,8 +1383,9 @@ void copyPresetSettingsV3(void* target, void* source) {
 
   copyGlobalSettingsV3(&t->global, &s->global);
 
-  copySplitSettingsV2(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV2(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV2(&t->split[split], &s->split[split]);
+  }
 }
 
 /*************************************************************************************************/
@@ -1405,8 +1408,9 @@ void copyPresetSettingsV4(void* target, void* source) {
 
   copyGlobalSettingsV4(&t->global, &s->global);
 
-  copySplitSettingsV3(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV3(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV3(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsNoteLights(void* target, boolean* sourceMainNotes, boolean* sourceAccentNotes) {
@@ -1513,8 +1517,9 @@ void copyPresetSettingsV5(void* target, void* source) {
 
   copyGlobalSettingsV5(&t->global, &s->global);
 
-  copySplitSettingsV4(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV4(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV4(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsV5(void* target, void* source) {
@@ -1611,7 +1616,7 @@ void copyDeviceSettingsV5(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV1(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorLoZ = s->sensorLoZ;
@@ -1628,8 +1633,9 @@ void copyPresetSettingsV6(void* target, void* source) {
 
   copyGlobalSettingsV6(&t->global, &s->global);
 
-  copySplitSettingsV4(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV4(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV4(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsV6(void* target, void* source) {
@@ -1681,7 +1687,7 @@ void copyDeviceSettingsV6(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV1(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorLoZ = s->sensorLoZ;
@@ -1702,8 +1708,9 @@ void copyPresetSettingsV7(void* target, void* source) {
 
   copyGlobalSettingsV7(&t->global, &s->global);
 
-  copySplitSettingsV4(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV4(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV4(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsV7(void* target, void* source) {
@@ -1758,7 +1765,7 @@ void copyDeviceSettingsV7(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorLoZ = s->sensorLoZ;
@@ -1780,8 +1787,9 @@ void copyPresetSettingsV8(void* target, void* source) {
 
   copyGlobalSettingsV7(&t->global, &s->global);
 
-  copySplitSettingsV5(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV5(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV5(&t->split[split], &s->split[split]);
+  }
 }
 
 void copySplitSettingsV5(void* target, void* source) {
@@ -1859,7 +1867,7 @@ void copyDeviceSettingsV8(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorLoZ = s->sensorLoZ;
@@ -1899,7 +1907,7 @@ void copyDeviceSettingsV9(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorSensitivityZ = s->sensorSensitivityZ;
@@ -1940,7 +1948,7 @@ void copyDeviceSettingsV10(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calibrated = s->calibrated;
   t->minUSBMIDIInterval = s->minUSBMIDIInterval;
   t->sensorSensitivityZ = s->sensorSensitivityZ;
@@ -1965,8 +1973,9 @@ void copyPresetSettingsV9(void* target, void* source) {
 
   copyGlobalSettingsV8(&t->global, &s->global);
 
-  copySplitSettingsV5(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV5(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV5(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsV8(void* target, void* source) {
@@ -2031,7 +2040,7 @@ void copyDeviceSettingsV11(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calCrc = s->calCrc;
   t->calCrcCalculated = s->calCrcCalculated;
   t->calibrated = s->calibrated;
@@ -2059,8 +2068,9 @@ void copyPresetSettingsV10(void* target, void* source) {
 
   copyGlobalSettingsV9(&t->global, &s->global);
 
-  copySplitSettingsV6(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV6(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV6(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyGlobalSettingsV9(void* target, void* source) {
@@ -2158,7 +2168,7 @@ void copyDeviceSettingsV12(void* target, void* source) {
 
   t->version = s->version;
   t->serialMode = true;
-  copyCalibrationV2(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
+  copyCalibration(&(t->calRows), &(s->calRows), &(t->calCols), &(s->calCols));
   t->calCrc = s->calCrc;
   t->calCrcCalculated = s->calCrcCalculated;
   t->calibrated = s->calibrated;
@@ -2259,8 +2269,9 @@ void copyPresetSettingsV11(void* target, void* source) {
 
   memcpy(&t->global, &s->global, sizeof(GlobalSettings));
 
-  copySplitSettingsV7(&t->split[LEFT], &s->split[LEFT]);
-  copySplitSettingsV7(&t->split[RIGHT], &s->split[RIGHT]);
+  for (byte split = 0; split < NUMSPLITS; ++split) {
+    copySplitSettingsV7(&t->split[split], &s->split[split]);
+  }
 }
 
 void copyConfigurationV15(void* target, void* source) {

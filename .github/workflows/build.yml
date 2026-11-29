@@ -39,7 +39,11 @@ jobs:
         run: go vet ./...
 
       - name: Desktop tests
-        run: go run ./tools/linnstrument test
+        run: |
+          # Use the Arduino GNU C++ initializer conversions in the host build.
+          printf '%s\n' '#!/bin/sh' 'exec c++ "$@" -Wno-narrowing' > "$RUNNER_TEMP/linn-cxx"
+          chmod +x "$RUNNER_TEMP/linn-cxx"
+          CXX="$RUNNER_TEMP/linn-cxx" go run ./tools/linnstrument test
 
       - name: Example tests
         run: node --test examples/browser/*.test.js
@@ -56,6 +60,11 @@ jobs:
           # arduino-cli requires the sketch folder to carry the sketch name
           path: linnstrument-firmware
 
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: linnstrument-firmware/go.mod
+          cache-dependency-path: linnstrument-firmware/go.sum
+
       # arduino-cli's own installer, pinned: arduino/setup-arduino-cli still runs on Node 20
       - name: Install arduino-cli
         run: |
@@ -69,18 +78,18 @@ jobs:
           arduino-cli core install arduino:sam@1.6.12
 
       - name: Compile
+        working-directory: linnstrument-firmware
         run: |
-          arduino-cli compile \
-            --fqbn arduino:sam:arduino_due_x \
-            --libraries linnstrument-firmware/libraries \
-            --output-dir out \
-            linnstrument-firmware
+          go run ./tools/linnstrument build
 
       - name: Name the firmware file after the version and commit
+        working-directory: linnstrument-firmware
         run: |
-          name="linnstrument-firmware-$(linnstrument-firmware/tools/build-name.sh "$GITHUB_SHA")"
+          go run ./tools/linnstrument check-image build/linnstrument-firmware.ino.bin
+          name="linnstrument-firmware-$(tools/build-name.sh "$GITHUB_SHA")"
           echo "FIRMWARE_NAME=$name" >> "$GITHUB_ENV"
-          cp out/linnstrument-firmware.ino.bin "out/$name.bin"
+          mkdir -p ../out
+          cp build/linnstrument-firmware.ino.bin "../out/$name.bin"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -158,6 +167,8 @@ jobs:
   virtual:
     needs: test
     runs-on: macos-latest
+    env:
+      CXXFLAGS: -Wno-narrowing
     steps:
       - uses: actions/checkout@v7
 
